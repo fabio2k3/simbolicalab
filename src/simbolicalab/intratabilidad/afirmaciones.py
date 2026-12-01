@@ -36,9 +36,21 @@ _LISTA = (
         estado=Estado.PUBLICADA,
         url="https://arxiv.org/abs/2207.01018",
         consultada="2026-11-30",
-        notas=("La reducción usa funciones c + sum_j x_j * m_j (c real, m_j entero no negativo) y dos observaciones; "
-               "la segunda, con todas las variables y la etiqueta en 0, fuerza c = 0. La formulación exacta de las "
-               "primitivas se revisa al implementar la Fase 2."),
+        notas=("Contrastado con el texto del artículo el 2026-11-30. Teorema 1: primitivas {+, x_1..x_k}, epsilon = 0 y una "
+               "observación con x_j = w_j, y = t. Corolario 1: con constantes reales libres, funciones c + sum_j m_j x_j y una "
+               "segunda observación con todo en 0 que fuerza c = 0. Alcance: el espacio de funciones no tiene cota de tamaño y "
+               "el certificado es el vector de multiplicidades (o un DAG); el árbol mediría 2 * sum(m) - 1 nodos, exponencial en "
+               "los bits de t. La variante con tamaño de árbol acotado en unario no es la que prueban los autores."),
+    ),
+    Afirmacion(
+        id="ussp_np_completo",
+        enunciado="La versión de decisión de la suma de subconjuntos no acotada (USSP-Dec) es NP-completa.",
+        fuente="H. Kellerer, U. Pferschy y D. Pisinger, «Introduction to NP-Completeness of knapsack problems», en Knapsack Problems, Springer, 2004",
+        estado=Estado.PUBLICADA,
+        url=None,
+        consultada="2026-11-30",
+        notas=("Citada por Virgolin y Pissis; el proyecto no consultó el capítulo directamente. Las conferencias prueban la "
+               "versión 0/1 (cap. 19), no la no acotada: ese eslabón queda como resultado citado."),
     ),
     Afirmacion(
         id="rs_np_dura_steiner",
