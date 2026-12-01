@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+
 from ..conjuntos.oscilador import es_rejilla_uniforme
 from ..rs.datos import Datos
 from ..rs.expresion import Const, Expr, Op, Var, a_cadena

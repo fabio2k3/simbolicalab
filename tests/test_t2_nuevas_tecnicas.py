@@ -1,4 +1,3 @@
-"""Fase 3: recurrencias, FFT, multiplicación de polinomios y detector espectral."""
 import cmath
 import math
 import random

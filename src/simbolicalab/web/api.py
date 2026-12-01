@@ -1,4 +1,3 @@
-"""Funciones de la API: cada una recibe un dict de parámetros y llama a TU código real."""
 from __future__ import annotations
 
 import random
@@ -147,9 +146,6 @@ def _cotas0(p):
     return {"ordenar": filas, "minimo_de_n_candidatas": adv}
 
 
-
-
-# ---------------------------------------------------------------- extensiones: todo lo demás de src
 import json, math
 from ..costo.aritmetica import cuadrados_repetidos, fibonacci_contado
 from ..costo.asintotica import primer_contraejemplo_cota_inferior, primer_contraejemplo_cota_superior, razones_en_potencias_de_2
