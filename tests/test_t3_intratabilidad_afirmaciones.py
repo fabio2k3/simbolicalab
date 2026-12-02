@@ -5,12 +5,13 @@ import pytest
 from simbolicalab.intratabilidad import AFIRMACIONES, Estado, obtener, por_estado
 
 
-def test_hay_las_tres_afirmaciones_esperadas():
-    assert set(AFIRMACIONES) == {"rs_np_dura", "rs_np_dura_steiner", "eth_refutada_2026"}
+def test_hay_las_afirmaciones_esperadas():
+    assert set(AFIRMACIONES) == {"rs_np_dura", "ussp_np_completo", "rs_np_dura_steiner", "eth_refutada_2026"}
 
 
 def test_solo_lo_publicado_es_un_hecho():
     assert obtener("rs_np_dura").estado is Estado.PUBLICADA and obtener("rs_np_dura").es_hecho
+    assert obtener("ussp_np_completo").estado is Estado.PUBLICADA and obtener("ussp_np_completo").es_hecho
     assert obtener("rs_np_dura_steiner").estado is Estado.PREPRINT and not obtener("rs_np_dura_steiner").es_hecho
     assert obtener("eth_refutada_2026").estado is Estado.MANUSCRITO and not obtener("eth_refutada_2026").es_hecho
 
