@@ -17,9 +17,8 @@ from .analisis_espectral import (Espectro, Pico, alias, error_de_ajuste, espectr
                                  refinar_por_ajuste, submuestrear)
 from .comparacion import Benchmark, Fila, benchmarks, comparar, error_en, ganadores
 from .seleccion_modelo import bic, eliminacion_hacia_atras, elegir_k, piso_de_error
-
-
-
+from .bb_seleccion import (CotaDeRelajacion, PerfilDePoda, ResultadoBB, bb_seleccion, fuerza_bruta_seleccion,
+                           perfil_de_poda)
 
 __all__ = [
     "Veredicto", "cota_falsa_fusion", "deduplicar_huella", "equivalentes_mc", "es_primo", "evaluar_mod", "huella",
@@ -36,4 +35,6 @@ __all__ = [
     "alias", "error_de_ajuste", "espectro", "picos", "refinar_jacobsen", "refinar_por_ajuste", "submuestrear",
     "Benchmark", "Fila", "benchmarks", "comparar", "error_en", "ganadores", "bic", "eliminacion_hacia_atras", 
     "elegir_k", "piso_de_error", 
+
+    "CotaDeRelajacion", "PerfilDePoda", "ResultadoBB", "bb_seleccion", "fuerza_bruta_seleccion", "perfil_de_poda",
 ]

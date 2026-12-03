@@ -5,6 +5,7 @@ from .greedy import SolverGreedy
 from .espectral import SolverEspectral
 from .combinado import SolverCombinado
 from .catalogo import solvers_por_tecnica
+from .bb import SolverBB
 
 __all__ = ["SolverMedia", "SolverFuerzaBruta", "SolverDP", "SolverGreedy", "SolverEspectral",
-           "SolverCombinado", "solvers_por_tecnica",]
+           "SolverCombinado", "solvers_por_tecnica", "SolverBB",]
