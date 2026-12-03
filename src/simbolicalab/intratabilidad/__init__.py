@@ -8,6 +8,8 @@ from .decision import (Decision, ResultadoBusqueda, TamanoMinimo, Verificacion, 
 from .reduccion_vp import codificar, decodificar, hojas_maximas, reducir, resolver_ussp_con_rs
 from .rs_lineal import (FuncionLineal, InstanciaRSLineal, RespuestaRS, a_expresion, ajustar_multiplicidades, decidir,
                         desde_expresion, nombres_de_variables, perdida_cero)
+from .parametro import (DescomposicionCosto, FilaCrecimiento, PuntoParametro, costo_medido, crecimiento_del_espacio,
+                        descomponer_costo, perfil_parametro, tasa_asintotica)
 
 __all__ = [
     "AFIRMACIONES", "Afirmacion", "Estado", "obtener", "por_estado",
@@ -23,4 +25,7 @@ __all__ = [
     
     "FuncionLineal", "InstanciaRSLineal", "RespuestaRS", "a_expresion", "ajustar_multiplicidades", "decidir", "decidir", 
     "desde_expresion", "nombres_de_variables", "perdida_cero", 
+
+    "DescomposicionCosto", "FilaCrecimiento", "PuntoParametro", "costo_medido", "crecimiento_del_espacio", "descomponer_costo", "perfil_parametro", 
+    "tasa_asintotica", 
 ]
