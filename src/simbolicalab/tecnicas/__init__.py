@@ -20,6 +20,11 @@ from .seleccion_modelo import bic, eliminacion_hacia_atras, elegir_k, piso_de_er
 from .bb_seleccion import (CotaDeRelajacion, PerfilDePoda, ResultadoBB, bb_seleccion, fuerza_bruta_seleccion,
                            perfil_de_poda)
 
+from .mochila import (ResultadoMochila, fptas_mochila, fuerza_bruta_mochila, mochila_bb, mochila_dp, mochila_golosa,
+                      mochila_valores)
+from .seleccion_con_presupuesto import (ResultadoSeleccion, biblioteca_armonica, datos_armonicos, defecto_de_ortogonalidad,
+                                        es_ortogonal, ganancias, resolver_con_mochila, seleccion_exacta_por_fuerza_bruta)
+
 __all__ = [
     "Veredicto", "cota_falsa_fusion", "deduplicar_huella", "equivalentes_mc", "es_primo", "evaluar_mod", "huella",
     "puntos_aleatorios", "rondas_necesarias", "es_polinomio", "grado", "polinomio_canonico",
@@ -37,4 +42,8 @@ __all__ = [
     "elegir_k", "piso_de_error", 
 
     "CotaDeRelajacion", "PerfilDePoda", "ResultadoBB", "bb_seleccion", "fuerza_bruta_seleccion", "perfil_de_poda",
+
+    "ResultadoMochila", "fptas_mochila", "fuerza_bruta_mochila", "mochila_bb", "mochila_dp", "mochila_golosa", "mochila_valores", 
+    "ResultadoSeleccion", "biblioteca_armonica", "datos_armonicos", "defecto_de_ortogonalidad", "es_ortogonal", "ganancias", 
+    "resolver_con_mochila", "seleccion_exacta_por_fuerza_bruta", 
 ]
