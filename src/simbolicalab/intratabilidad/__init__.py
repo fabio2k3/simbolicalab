@@ -10,6 +10,8 @@ from .rs_lineal import (FuncionLineal, InstanciaRSLineal, RespuestaRS, a_expresi
                         desde_expresion, nombres_de_variables, perdida_cero)
 from .parametro import (DescomposicionCosto, FilaCrecimiento, PuntoParametro, costo_medido, crecimiento_del_espacio,
                         descomponer_costo, perfil_parametro, tasa_asintotica)
+from .aproximacion import (Certificado, aplicar_certificado, certificar, certificar_resultado, cota_inferior_biblioteca,
+                           terminos_del_solver)
 
 __all__ = [
     "AFIRMACIONES", "Afirmacion", "Estado", "obtener", "por_estado",
@@ -28,4 +30,6 @@ __all__ = [
 
     "DescomposicionCosto", "FilaCrecimiento", "PuntoParametro", "costo_medido", "crecimiento_del_espacio", "descomponer_costo", "perfil_parametro", 
     "tasa_asintotica", 
+
+    "Certificado", "aplicar_certificado", "certificar", "certificar_resultado", "cota_inferior_biblioteca", "terminos_del_solver", 
 ]
