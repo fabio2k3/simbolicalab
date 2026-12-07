@@ -72,16 +72,11 @@ def mitm_sin_subconjunto_vacio(numeros: Sequence[int], objetivo: int, contador: 
 
 
 def reducir_sin_segunda_observacion(w: Sequence[int], t: int) -> InstanciaRSLineal:
-    """Corolario 1 sin la observación con todo en cero: la constante libre queda sin fijar y absorbe cualquier resto.
-
-    Toda instancia sale 'sí' (basta c = t), así que solo la delatan las instancias 'no'.
-    """
     _validar_vp(w, t)
     return InstanciaRSLineal((tuple(w),), (t,), con_constante=True)
 
 
 def reducir_con_ancla_desplazada(w: Sequence[int], t: int) -> InstanciaRSLineal:
-    """La segunda observación pide y = 1 en vez de 0: fuerza c = 1 y la instancia pregunta por t - 1, no por t."""
     _validar_vp(w, t)
     return InstanciaRSLineal((tuple(w), (0,) * len(w)), (t, 1), con_constante=True)
 
