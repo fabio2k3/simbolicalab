@@ -6,6 +6,10 @@ from .espectral import SolverEspectral
 from .combinado import SolverCombinado
 from .catalogo import solvers_por_tecnica
 from .bb import SolverBB
+from .recocido import SolverRecocido
+from .genetico import SolverGenetico
+from .aleatorio import SolverAleatorio
 
 __all__ = ["SolverMedia", "SolverFuerzaBruta", "SolverDP", "SolverGreedy", "SolverEspectral",
-           "SolverCombinado", "solvers_por_tecnica", "SolverBB",]
+           "SolverCombinado", "solvers_por_tecnica", "SolverBB", "SolverRecocido", "SolverGenetico", 
+           "SolverAleatorio",]

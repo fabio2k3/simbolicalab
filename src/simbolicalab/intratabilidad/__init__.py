@@ -12,6 +12,9 @@ from .parametro import (DescomposicionCosto, FilaCrecimiento, PuntoParametro, co
                         descomponer_costo, perfil_parametro, tasa_asintotica)
 from .aproximacion import (Certificado, aplicar_certificado, certificar, certificar_resultado, cota_inferior_biblioteca,
                            terminos_del_solver)
+from .aleatorios import (Corrida, Resumen, corridas_esperadas, curva_de_exito, es_exito, exito_predicho_por_reparto,
+                         optimo_exacto, prob_exito_con_reinicios, reinicios_con_confianza, reinicios_necesarios, repetir,
+                         resumir, wilson)
 
 __all__ = [
     "AFIRMACIONES", "Afirmacion", "Estado", "obtener", "por_estado",
@@ -31,5 +34,8 @@ __all__ = [
     "DescomposicionCosto", "FilaCrecimiento", "PuntoParametro", "costo_medido", "crecimiento_del_espacio", "descomponer_costo", "perfil_parametro", 
     "tasa_asintotica", 
 
-    "Certificado", "aplicar_certificado", "certificar", "certificar_resultado", "cota_inferior_biblioteca", "terminos_del_solver", 
+    "Certificado", "aplicar_certificado", "certificar", "certificar_resultado", "cota_inferior_biblioteca", "terminos_del_solver",
+
+    "Corrida", "Resumen", "corridas_esperadas", "curva_de_exito", "es_exito", "exito_predicho_por_reparto", "optimo_exacto",
+    "prob_exito_con_reinicios", "reinicios_con_confianza", "reinicios_necesarios", "repetir", "resumir", "wilson", 
 ]

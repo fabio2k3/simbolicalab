@@ -24,6 +24,11 @@ from .mochila import (ResultadoMochila, fptas_mochila, fuerza_bruta_mochila, moc
                       mochila_valores)
 from .seleccion_con_presupuesto import (ResultadoSeleccion, biblioteca_armonica, datos_armonicos, defecto_de_ortogonalidad,
                                         es_ortogonal, ganancias, resolver_con_mochila, seleccion_exacta_por_fuerza_bruta)
+from .arboles_aleatorios import (cruzar, muestrear_arbol, muestrear_hasta, mutar_puntual, mutar_subarbol, reemplazar, rutas,
+                                 subarbol, tamanos_posibles, vecino)
+from .busqueda_estocastica import Evaluador, ResultadoEstocastico, reiniciar
+from .recocido import Recocido, recocido
+from .genetica import Genetica, busqueda_aleatoria, programacion_genetica
 
 __all__ = [
     "Veredicto", "cota_falsa_fusion", "deduplicar_huella", "equivalentes_mc", "es_primo", "evaluar_mod", "huella",
@@ -46,4 +51,8 @@ __all__ = [
     "ResultadoMochila", "fptas_mochila", "fuerza_bruta_mochila", "mochila_bb", "mochila_dp", "mochila_golosa", "mochila_valores", 
     "ResultadoSeleccion", "biblioteca_armonica", "datos_armonicos", "defecto_de_ortogonalidad", "es_ortogonal", "ganancias", 
     "resolver_con_mochila", "seleccion_exacta_por_fuerza_bruta", 
+
+    "cruzar", "muestrear_arbol", "muestrear_hasta", "mutar_puntual", "mutar_subarbol", "reemplazar", "rutas", "subarbol",
+    "tamanos_posibles", "vecino", "Evaluador", "ResultadoEstocastico", "reiniciar", "Recocido", "recocido", "Genetica",
+    "busqueda_aleatoria", "programacion_genetica",
 ]
