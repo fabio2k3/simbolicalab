@@ -86,3 +86,9 @@ def obtener(id: str) -> Afirmacion:
     except KeyError:
         raise KeyError(f"afirmación desconocida: {id!r}; opciones: {sorted(AFIRMACIONES)}") from None
 
+def ids_desconocidos(ids) -> list[str]:
+    return [i for i in ids if i not in AFIRMACIONES]
+
+
+def resumen_por_estado() -> dict[str, int]:
+    return {e.value: len(por_estado(e)) for e in Estado}
