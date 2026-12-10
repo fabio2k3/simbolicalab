@@ -1,4 +1,4 @@
-from .afirmaciones import AFIRMACIONES, Afirmacion, Estado, obtener, por_estado
+from .afirmaciones import AFIRMACIONES, Afirmacion, Estado, obtener, por_estado, resumen_por_estado, ids_desconocidos
 from .suma_subconjuntos import (PuntoPseudopolinomial, perfil_pseudopolinomial, suma_subconjuntos_dp,
                                 suma_subconjuntos_fuerza_bruta, suma_subconjuntos_mitm, sumas_de_subconjuntos,
                                 tamano_entrada_en_bits, ussp_dp, ussp_fuerza_bruta)
@@ -15,9 +15,10 @@ from .aproximacion import (Certificado, aplicar_certificado, certificar, certifi
 from .aleatorios import (Corrida, Resumen, corridas_esperadas, curva_de_exito, es_exito, exito_predicho_por_reparto,
                          optimo_exacto, prob_exito_con_reinicios, reinicios_con_confianza, reinicios_necesarios, repetir,
                          resumir, wilson)
+from .baterias import BATERIAS, Bateria, ResultadoBateria, correr, correr_todas
 
 __all__ = [
-    "AFIRMACIONES", "Afirmacion", "Estado", "obtener", "por_estado",
+    "AFIRMACIONES", "Afirmacion", "Estado", "obtener", "por_estado", "resumen_por_estado", "ids_desconocidos",
 
     "PuntoPseudopolinomial", "perfil_pseudopolinomial", "suma_subconjuntos_dp", "suma_subconjuntos_fuerza_bruta",
     "tamano_entrada_en_bits", "suma_subconjuntos_mitm", "sumas_de_subconjuntos", 
@@ -37,5 +38,7 @@ __all__ = [
     "Certificado", "aplicar_certificado", "certificar", "certificar_resultado", "cota_inferior_biblioteca", "terminos_del_solver",
 
     "Corrida", "Resumen", "corridas_esperadas", "curva_de_exito", "es_exito", "exito_predicho_por_reparto", "optimo_exacto",
-    "prob_exito_con_reinicios", "reinicios_con_confianza", "reinicios_necesarios", "repetir", "resumir", "wilson", 
+    "prob_exito_con_reinicios", "reinicios_con_confianza", "reinicios_necesarios", "repetir", "resumir", "wilson",
+
+    "BATERIAS" , "Bateria", "ResultadoBateria", "correr", "correr_todas",
 ]
