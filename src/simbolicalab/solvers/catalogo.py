@@ -32,5 +32,5 @@ def solvers_por_tecnica(max_tam: int = 4, k_goloso: int = 2, m_frecuencias: int 
     }
 
     if incluir_tema3:
-        solvers.update(solvers_tema3(max_tam, k_goloso))
+        solvers.update(crear_solvers(max_tam, k_goloso))
     return solvers

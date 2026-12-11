@@ -54,7 +54,7 @@ def test_es_reproducible_con_la_misma_semilla(nombre):
 @pytest.mark.parametrize("nombre", list(FABRICAS))
 def test_el_detalle_es_serializable_y_trae_el_historial(nombre):
     r = FABRICAS[nombre](semilla=1).resolver(RUIDO, G, Presupuesto())
-    json.dumps({k: v for k, v in r.detalle.items()})                                 # no lanza: el sitio lo puede enviar
+    json.dumps({k: v for k, v in r.detalle.items()})                                 
     assert r.detalle["historial"] and r.detalle["historial"][-1][1] == pytest.approx(r.error)
     assert r.detalle["motivo_de_parada"] == "pasos" and r.detalle["corridas"] == 1
 

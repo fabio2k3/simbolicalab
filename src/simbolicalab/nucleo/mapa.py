@@ -1,16 +1,5 @@
-"""El mapa de garantías del proyecto (Tema 3, capítulo 23 §12): qué se puede afirmar de cada método y de cada problema.
-
-Dos tablas. La de MÉTODOS dice, para cada solver o algoritmo, qué garantía ofrece por sí mismo, cuál le queda si se agota el
-presupuesto, sobre qué espacio vale, cuánto cuesta y de dónde sale. La de PROBLEMAS sigue el formato de la conferencia:
-(problema, mejor garantía lograda, primera clase posible si P != NP, de dónde sale).
-
-Solo depende de `Garantia`, así que `comparar` puede consultarlo sin importaciones circulares. Las afirmaciones teóricas se citan
-por id; el registro con su fuente y su estado vive en `intratabilidad.afirmaciones`.
-"""
 from __future__ import annotations
-
 from dataclasses import dataclass
-
 from .garantia import Garantia
 
 E, A, C, S = Garantia.EXACTO, Garantia.APROXIMACION, Garantia.CERTIFICADO, Garantia.SIN_GARANTIA
@@ -18,18 +7,18 @@ E, A, C, S = Garantia.EXACTO, Garantia.APROXIMACION, Garantia.CERTIFICADO, Garan
 
 @dataclass(frozen=True)
 class EntradaMapa:
-    id: str                              # clave del catálogo ("bb") o del algoritmo ("mochila_fptas")
+    id: str                              
     metodo: str
     problema: str
-    garantia: Garantia                   # lo que ofrece si termina
-    si_se_agota: Garantia | None         # lo que ofrece si el presupuesto se agota antes (None: lo mismo que al terminar)
-    razon: str | None                    # razón de aproximación declarada, si la hay
-    alcance: str                         # sobre qué espacio vale la garantía
+    garantia: Garantia                  
+    si_se_agota: Garantia | None         
+    razon: str | None                   
+    alcance: str                    
     costo: str
     fuente: str
-    en_catalogo: bool                    # está en solvers_por_tecnica (o solo existe como algoritmo de la técnica)
-    certificable: bool                   # su resultado se puede certificar a posteriori (intratabilidad.aproximacion)
-    afirmaciones: tuple[str, ...] = ()   # ids del registro de afirmaciones en que se apoya
+    en_catalogo: bool                 
+    certificable: bool                 
+    afirmaciones: tuple[str, ...] = ()   
 
 
 METODOS: tuple[EntradaMapa, ...] = (
@@ -55,7 +44,7 @@ METODOS: tuple[EntradaMapa, ...] = (
 
     EntradaMapa("combinado", "Biblioteca de la DP más términos espectrales, goloso y criterio EBIC", "Regresión simbólica", S, None, None,
                 "ninguna razón demostrada; certificable contra la biblioteca unión", "DP + FFT + goloso + EBIC", "Tema 2", True, True),
-                
+
     EntradaMapa("bb", "Branch and bound sobre el mejor subconjunto de k términos", "Selección de k términos", E, C, "1",
                 "subconjuntos de k términos de la biblioteca tras la reducción; truncado, devuelve lo hallado con una cota inferior global",
                 "exponencial en el peor caso; ayuda si n ≫ m o si hay un ajuste exacto (perfil_de_poda), y no ayuda si n < m",
