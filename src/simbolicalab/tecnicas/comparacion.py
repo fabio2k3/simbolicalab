@@ -12,6 +12,8 @@ from ..rs.expresion import Const, Expr, Op, Var, a_cadena, tamano
 from ..rs.gramatica import Gramatica
 from ..conjuntos import (contraejemplo_de_la_poda, datos_desde_expresion, kepler_sintetico, kepler_real, oscilador_sintetico)
 from ..nucleo.contrato import Presupuesto
+from ..nucleo.garantia import garantia_de
+from ..nucleo.mapa import garantia_efectiva, id_de
 
 @dataclass(frozen=True)
 class Benchmark:
@@ -34,6 +36,9 @@ class Fila:
     error_prueba_relativo: float | None
     operaciones: int
     agotado: bool
+    garantia: str | None = None         
+    nodos: int | None = None         
+    cota_inferior: float | None = None 
 
 
 def varianza(ys: Sequence[float]) -> float:
@@ -123,8 +128,13 @@ def comparar(bench: Sequence[Benchmark], solvers: Mapping[str, object], presupue
             else:
                 formula, tam = f"{e:.6g}", 1
             ep = error_en(e, b.prueba) if b.prueba is not None else None
+            g = garantia_de(r)                                  
+            if g is None:
+                clave = id_de(nombre) or id_de(getattr(solver, "nombre", ""))
+                g = garantia_efectiva(clave, r.agotado, solver) if clave is not None else None
             filas.append(Fila(b.nombre, nombre, formula, tam, r.error, _relativo(r.error, b.datos.ys), ep,
-                              None if ep is None else _relativo(ep, b.prueba.ys), r.operaciones, r.agotado))
+                              None if ep is None else _relativo(ep, b.prueba.ys), r.operaciones, r.agotado,
+                              None if g is None else g.value, r.detalle.get("nodos"), r.detalle.get("cota_inferior")))
     return filas
 
 
