@@ -1,54 +1,124 @@
-"""Autoprueba de la API con los valores por defecto (Kepler real). Uso: python -m simbolicalab.web.autotest"""
-from .api import API
+from __future__ import annotations
+
+import time
+import json
+import sys
+import urllib.request
+from typing import Any, Callable
+
+from . import endpoints  
+from . import nucleo_api as api
+
+LENTO_S = 5.0
+CLAVES_OK = {"ok", "endpoint", "parametros", "datos", "costo", "tiempo_ms", "advertencias"}
 
 
-def main():
-    errores = []
-    def ok(cond, msg):
-        print(("OK    " if cond else "FALLA ") + msg)
-        if not cond: errores.append(msg)
+def _llamador_local() -> Callable[[str, dict], dict]:
+    return lambda nombre, params: api.llamar(nombre, params)
 
-    r = API["oraculo"]({})
-    ok(r["resumen"]["formula_encontrada"] == "a * sqrt(a)", "oráculo encuentra a * sqrt(a)")
-    ok(r["resumen"]["error"] < 0.01 and not r["resumen"]["presupuesto_agotado"], "error < 0.01 y presupuesto sin agotar")
-    ok(r["espacio"][0]["formulas"] == "3", "N(1) = 3 fórmulas")
-    ok(r["pareto_lineal_vs_cuadratico"]["iguales"], "Pareto lineal = cuadrático")
 
-    r = API["bits"]({})
-    f = r["primalidad_por_division"]
-    ok(all(3.9 < x["factor_vs_anterior"] < 4.1 for x in f[1:]), "primalidad: ×4 divisiones cada 4 bits")
-    ok(r["suma_contada"][0]["total"] == 503 and r["suma_contada"][1]["total"] == 403, "suma_contada: 503 sin fusión, 403 con fusión")
+def _llamador_http(base: str) -> Callable[[str, dict], dict]:
+    def llamar(nombre: str, params: dict) -> dict:
+        req = urllib.request.Request(f"{base}/api/{nombre}", data=json.dumps(params).encode(),
+                                     headers={"Content-Type": "application/json"}, method="POST")
+        
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return json.loads(e.read())
+    return llamar
 
-    r = API["dedup"]({})
-    d = {x["algoritmo"]: x for x in r["deduplicacion"]}
-    ok(d["cuadratica (correcta)"]["violaciones"] == "ninguna" and d["rejilla (correcta)"]["violaciones"] == "ninguna", "dedup correctas sin violaciones")
-    ok(d["solo contra la ultima (defectuosa)"]["violaciones"] != "ninguna", "dedup defectuosa viola una propiedad")
-    ok("InvarianteViolado" in r["resumen"]["enumerador_sin_division"], "enumerador sin división: InvarianteViolado")
-    t = {x["variante"]: x for x in r["tasa_de_deteccion (firmas en unidades de eps)"]}
-    ok(t["rejilla (control)"]["detectadas"] == 0 and t["solo contra la ultima"]["tasa"] > 0.5, "tasa de detección: control 0, defectuosa > 50 %")
 
-    r = API["amortizado"]({})
-    c = r["contador_binario_en_maquina_de_turing"]
-    ok(c["suma_valida"] and c["costo_real_total"] <= 2 * c["operaciones"] * 2, "contador binario: suma válida y costo acotado")
-    s = {x["heuristica"]: x for x in r["splay_vs_subir_a_la_raiz"]}
-    ok(s["splay"]["violaciones_del_lema"] == 0 and s["raiz"]["violaciones_del_lema"] > 0, "splay cumple el lema; subir a la raíz lo viola")
+def verificar_envoltura(ep: dict, resp: dict) -> str | None:
+    if not resp.get("ok"):
+        e = resp.get("error", {})
+        return f"respondió error {e.get('tipo')}: {e.get('mensaje')}"
+    
+    if set(resp) != CLAVES_OK:
+        return f"claves {sorted(resp)} != {sorted(CLAVES_OK)}"
+    
+    if resp["endpoint"] != ep["nombre"] or not isinstance(resp["datos"], dict):
+        return "endpoint/datos incorrectos"
+    
+    if not isinstance(resp["parametros"], dict) or set(resp["parametros"]) != {p["nombre"] for p in ep["parametros"]}:
+        return "parametros no coincide con el catálogo"
+    
+    if not isinstance(resp["advertencias"], list) or not isinstance(resp["tiempo_ms"], (int, float)):
+        return "advertencias/tiempo_ms con tipo incorrecto"
+    
+    costo = resp["costo"]
+    if costo is not None and not (isinstance(costo.get("operaciones"), int) and isinstance(costo.get("por_categoria"), dict)):
+        return "costo mal formado"
+    if (costo is not None) != bool(ep["cuenta_operaciones"]):
+        return f"cuenta_operaciones={ep['cuenta_operaciones']} pero costo={'presente' if costo else 'null'}"
+    return None
 
-    r = API["cotas"]({})
-    o = {x["n"]: x for x in r["ordenar"]}
-    ok(all(x["mergesort_peor_caso"] >= x["cota_informacion"] for x in o.values()), "mergesort nunca baja de la cota de información")
-    v = {x["algoritmo"]: x["veredicto"] for x in r["minimo_de_n_candidatas"]}
-    ok(v["evaluar_todas"] == "correcto" and all("falla" in v[k] for k in v if k != "evaluar_todas"), "adversario: solo evaluar_todas es correcto")
-    ok(r["identificacion"]["peor_caso"] == r["identificacion"]["cota_de_identificacion"], "diseño de experimento alcanza la cota")
 
-    r = API["modelos"]({})
-    ok(r["palindromo_turing_vs_ram"][-1]["pasos_maquina_de_turing"] > 20 * r["palindromo_turing_vs_ram"][-1]["comparaciones_ram"], "palíndromo: Turing ≫ RAM")
-    ok(abs(r["crecimiento_de_f"]["pendiente_media_log_log"] - 2) < 0.01, "n^2: pendiente log-log = 2")
+def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    servidor = None
+    if "--http" in argv:
+        import threading
 
-    r = API["estructuras"]({})
-    u = {x["configuracion"]: x for x in r["union_find"]}
-    ok(u["rango + compresion"]["propiedades"].startswith("se cumplen") and u["ninguna"]["altura_maxima"] > 100, "UnionFind: óptimo cumple P1-P3, sin nada la altura explota")
-    print("\n" + ("TODO CORRECTO" if not errores else f"{len(errores)} FALLOS"))
-    return 1 if errores else 0
+        from .servidor import crear_servidor
+        servidor = crear_servidor("127.0.0.1", 0, limite_s=60.0, trabajadores=2)
+        threading.Thread(target=servidor.serve_forever, daemon=True).start()
+        llamar = _llamador_http(f"http://127.0.0.1:{servidor.server_address[1]}")
+        print(f"(modo HTTP: servidor real en el puerto {servidor.server_address[1]})")
+    else:
+        llamar = _llamador_local()
+
+    catalogo = api.catalogo()
+    fallos, tiempos = 0, []
+
+    def linea(ok: bool, nombre: str, texto: str) -> None:
+        nonlocal fallos
+        fallos += 0 if ok else 1
+        print(f"{'OK   ' if ok else 'FALLA'}  {nombre:<26} {texto}")
+
+    try:
+        for ep in catalogo["endpoints"]:
+            nombre = ep["nombre"]
+            t0 = time.perf_counter()
+            resp = llamar(nombre, {})
+            dt = time.perf_counter() - t0
+            tiempos.append((nombre, dt))
+            motivo = verificar_envoltura(ep, resp)
+            linea(motivo is None, nombre, f"envoltura uniforme{'' if motivo is None else ': ' + motivo}  [{dt:.2f} s]")
+            
+            if motivo is not None:
+                continue
+
+            if any(p["nombre"] == "semilla" for p in ep["parametros"]):
+                otra = llamar(nombre, {})
+                igual = otra["datos"] == resp["datos"] and otra["costo"] == resp["costo"]
+                linea(igual, nombre, "determinista con la misma semilla")
+                
+            for c in (c for c in api.COMPROBACIONES if c.endpoint == nombre):
+                try:
+                    r: Any = c.funcion(resp)
+                    ok, extra = (r is not False), ""
+                except Exception as e:  # noqa: BLE001
+                    ok, extra = False, f" ({type(e).__name__}: {e})"
+                linea(ok, nombre, c.descripcion + extra)
+
+        huerfanos = {c.endpoint for c in api.COMPROBACIONES} - {e["nombre"] for e in catalogo["endpoints"]}
+        linea(not huerfanos, "(catálogo)", f"comprobaciones sin endpoint: {sorted(huerfanos) or 'ninguna'}")
+    finally:
+        if servidor is not None:
+            servidor.cerrar()
+
+    print("\nTiempo por endpoint con parámetros por defecto:")
+    for nombre, dt in sorted(tiempos, key=lambda t: -t[1])[:12]:
+        print(f"  {nombre:<26} {dt:6.2f} s{'   <-- LENTO (> 5 s)' if dt > LENTO_S else ''}")
+    lentos = [n for n, dt in tiempos if dt > LENTO_S]
+    
+    if lentos:
+        print(f"Endpoints que pasan de {LENTO_S:g} s: {', '.join(lentos)}")
+    print(f"\n{len(catalogo['endpoints'])} endpoints, {fallos} fallos.")
+    print("TODO CORRECTO" if fallos == 0 else f"{fallos} FALLOS")
+    return 0 if fallos == 0 else 1
 
 
 if __name__ == "__main__":
