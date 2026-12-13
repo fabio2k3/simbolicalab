@@ -40,7 +40,6 @@ def test_cada_bateria_dice_que_error_planta_y_con_que_entradas_se_delata():
     assert all(b.error_plantado and b.se_delata_con and b.entradas() for b in BATERIAS)
 
 
-# ------------------------------------------------------------------ el corredor mismo funciona
 
 def _bateria(id):
     return next(b for b in BATERIAS if b.id == id)
@@ -60,12 +59,11 @@ def test_el_primer_contraejemplo_es_una_entrada_donde_la_rota_falla_de_verdad():
 
 
 def test_una_bateria_solo_de_entradas_comodas_deja_pasar_el_error():
-    """La golosa sin el objeto solo se delata únicamente con la instancia construida: sin ella, la batería queda en verde."""
     b = _bateria("golosa_sin_objeto_solo")
     comodas = [e for e in b.entradas() if mochila_golosa_sin_objeto_solo(*e).valor >= mochila_dp(*e).valor / 2]
     sin_la_construida = dataclasses.replace(b, entradas=lambda: _instancias_mochila(6, 200))
-    assert correr(sin_la_construida).fallos_rota == 0                                # el error pasa desapercibido
-    assert correr(b).fallos_rota == len(b.entradas()) - len(comodas) >= 1             # con ella, aparece
+    assert correr(sin_la_construida).fallos_rota == 0                             
+    assert correr(b).fallos_rota == len(b.entradas()) - len(comodas) >= 1        
 
 
 def test_el_error_que_solo_se_ve_con_entradas_sin_respuesta_se_pierde_si_la_bateria_no_las_tiene():
@@ -76,7 +74,7 @@ def test_el_error_que_solo_se_ve_con_entradas_sin_respuesta_se_pierde_si_la_bate
 
 def test_una_bateria_solo_esta_bien_si_se_cumplen_las_dos_condiciones_a_la_vez():
     b = _bateria("mochila_bb_sin_ordenar")
-    correcta_rota = correr(dataclasses.replace(b, correcta=b.rota))                   # la 'correcta' es la defectuosa
+    correcta_rota = correr(dataclasses.replace(b, correcta=b.rota))               
     assert not correcta_rota.correcta_en_verde and correcta_rota.rota_en_rojo and not correcta_rota.ok
-    rota_correcta = correr(dataclasses.replace(b, rota=b.correcta))                   # la 'rota' es la correcta
+    rota_correcta = correr(dataclasses.replace(b, rota=b.correcta))              
     assert rota_correcta.correcta_en_verde and not rota_correcta.rota_en_rojo and not rota_correcta.ok

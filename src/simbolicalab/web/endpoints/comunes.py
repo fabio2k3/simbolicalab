@@ -1,0 +1,142 @@
+from __future__ import annotations
+
+import random
+from typing import Any, Mapping, Sequence
+
+from ...conjuntos import (contraejemplo_de_la_poda, datos_desde_expresion, kepler_real, kepler_sintetico, oscilador_sintetico)
+from ...rs.expresion import Expr, evaluar
+from ...rs import Datos, Gramatica
+from ...rs.error import METRICAS
+from .. import expresiones
+from ..nucleo_api import LIMITES, ParametroInvalido, Param
+
+CONJUNTOS_BASICOS = ("kepler_real", "kepler_sintetico", "oscilador", "contraejemplo_poda")
+CONJUNTOS_TODOS = CONJUNTOS_BASICOS + ("ley_construida", "personalizado")
+
+
+def _g(p: Mapping[str, Any], clave: str, defecto: Any) -> Any:
+    v = p.get(clave)
+    return defecto if v is None else v
+
+
+def params_conjunto(completo: bool = False) -> list[Param]:
+    base = [
+        Param("conjunto", "enum", "kepler_real", opciones=CONJUNTOS_TODOS if completo else CONJUNTOS_BASICOS,
+              etiqueta="Conjunto de datos",
+              ayuda="kepler_real ignora n, ruido y semilla; los sintéticos los usan."),
+        Param("n", "int", 30, 2, 2000, etiqueta="Número de puntos", ayuda="Puntos del conjunto sintético."),
+        Param("ruido", "float", 0.02, 0.0, 1.0, etiqueta="Ruido relativo",
+              ayuda="Desviación relativa del ruido gaussiano multiplicativo (0.02 = 2 %)."),
+        Param("semilla", "int", 0, 0, 2**31 - 1, etiqueta="Semilla", ayuda="Semilla del ruido."),
+    ]
+
+    if not completo:
+        return base
+    
+    return base + [
+        Param("amplitud", "float", 2.0, 0.01, 1000.0, etiqueta="Amplitud (oscilador)"),
+        Param("frecuencia", "float", 0.5, 0.001, 100.0, etiqueta="Frecuencia (oscilador)", ayuda="En ciclos por unidad de t."),
+        Param("paso", "float", 0.1, 0.0001, 10.0, etiqueta="Paso de tiempo (oscilador)"),
+        Param("amortiguamiento", "float", 0.0, 0.0, 10.0, etiqueta="Amortiguamiento (oscilador)"),
+        Param("expresion", "expr", "2 * x + sqrt(x)", etiqueta="Ley (ley_construida)",
+              ayuda="Fórmula con la gramática del paquete: + - * /, sqrt, log, exp, neg, sin, cos."),
+        Param("variable", "str", "x", max_largo=8, etiqueta="Variable de la ley", ayuda="Nombre de la variable independiente."),
+        Param("x_min", "float", 1.0, -1e6, 1e6, etiqueta="x mínimo (ley_construida)"),
+        Param("x_max", "float", 10.0, -1e6, 1e6, etiqueta="x máximo (ley_construida)"),
+        Param("puntos", "csv", None, opcional=True, min_items=2, max_items=LIMITES["max_puntos"],
+              etiqueta="Puntos (personalizado)", ayuda="CSV 'x,y' por línea o lista de pares [x, y]."),
+        Param("nombre_x", "str", "x", max_largo=8, etiqueta="Nombre de x (personalizado)"),
+    ]
+
+
+def params_gramatica() -> list[Param]:
+    return [
+        Param("constantes", "lista", [1.0, 2.0], -1000, 1000, elemento="float", max_items=8,
+              etiqueta="Constantes", ayuda="Constantes que la gramática puede usar como hojas."),
+        Param("unarios", "lista", ["sqrt"], elemento="str", opciones=expresiones.UNARIOS, max_items=6,
+              etiqueta="Operadores unarios"),
+        Param("binarios", "lista", list(expresiones.BINARIOS), elemento="str", opciones=expresiones.BINARIOS,
+              max_items=4, etiqueta="Operadores binarios"),
+    ]
+
+
+def param_metrica() -> Param:
+    return Param("metrica", "enum", "ecm", opciones=tuple(METRICAS), etiqueta="Métrica de error", ayuda="ecm = error cuadrático medio; relativo no admite y = 0.")
+
+
+def datos_de(p: Mapping[str, Any]) -> Datos:
+    c = _g(p, "conjunto", "kepler_real")
+    n, ruido, semilla = _g(p, "n", 30), _g(p, "ruido", 0.02), _g(p, "semilla", 0)
+    if c == "kepler_real":
+        return kepler_real()
+    
+    if c == "kepler_sintetico":
+        return kepler_sintetico(n, ruido, semilla)
+    
+    if c == "oscilador":
+        return oscilador_sintetico(n=_g(p, "n", 128) if p.get("n") is not None else 128, ruido=ruido, semilla=semilla,
+                                   amplitud=_g(p, "amplitud", 2.0), frecuencia=_g(p, "frecuencia", 0.5),
+                                   paso=_g(p, "paso", 0.1), amortiguamiento=_g(p, "amortiguamiento", 0.0))
+    
+    if c == "contraejemplo_poda":
+        return contraejemplo_de_la_poda()
+    
+    if c == "ley_construida":
+        e: Expr = p["expresion"]
+        var = _g(p, "variable", "x")
+        extra = expresiones.variables_de(e) - {var}
+        if extra:
+            raise ParametroInvalido(f"El parámetro 'expresion' usa variables {sorted(extra)} distintas de '{var}'.", "expresion")
+        a, b = float(_g(p, "x_min", 1.0)), float(_g(p, "x_max", 10.0))
+        if not a < b:
+            raise ParametroInvalido("El parámetro 'x_max' debe ser mayor que 'x_min'.", "x_max")
+        xs = [a + (b - a) * i / (n - 1) for i in range(n)]
+        d = datos_desde_expresion(e, xs, var)
+        if ruido > 0:
+            rng = random.Random(semilla)
+            d = Datos(xs=d.xs, ys=tuple(y * (1.0 + rng.gauss(0.0, ruido)) for y in d.ys), nombre_x=d.nombre_x,
+                      nombre=f"{d.nombre} (ruido={ruido:g}, semilla={semilla})", ley_oculta=d.ley_oculta)
+        return d
+    
+    if c == "personalizado":
+        pares = p.get("puntos")
+        if not pares:
+            raise ParametroInvalido("El conjunto 'personalizado' necesita el parámetro 'puntos'.", "puntos")
+        return Datos(xs=tuple(x for x, _ in pares), ys=tuple(y for _, y in pares),
+                     nombre_x=_g(p, "nombre_x", "x"), nombre="Datos del usuario")
+    raise ParametroInvalido(f"Conjunto desconocido {c!r}.", "conjunto")
+
+
+def gramatica_de(p: Mapping[str, Any], datos: Datos) -> Gramatica:
+    return Gramatica(variables=(datos.nombre_x,), constants=tuple(_g(p, "constantes", (1.0, 2.0))),
+                     unarios=tuple(_g(p, "unarios", ("sqrt",))), binarios=tuple(_g(p, "binarios", ("+", "-", "*", "/"))))
+
+
+def info_datos(d: Datos) -> dict[str, Any]:
+    return {"nombre": d.nombre, "nombre_x": d.nombre_x, "ley_oculta": d.ley_oculta, "n": len(d)}
+
+
+def puntos_de(d: Datos) -> list[dict[str, float]]:
+    return [{"x": x, "y": y} for x, y in d]
+
+
+def malla(a: float, b: float, n: int = 200) -> list[float]:
+    if a == b or n < 2:
+        return [a]
+    return [a + (b - a) * i / (n - 1) for i in range(n)]
+
+
+def curva_de(e: Expr, d: Datos, n: int = 200) -> list[dict[str, float]]:
+    return [{"x": x, "y": evaluar(e, {d.nombre_x: x})} for x in malla(min(d.xs), max(d.xs), n)]
+
+
+def residuos_de(e: Expr, d: Datos) -> list[dict[str, float]]:
+    salida = []
+    for x, y in d:
+        pred = evaluar(e, {d.nombre_x: x})
+        salida.append({"x": x, "y": y - pred, "observado": y, "predicho": pred})
+    return salida
+
+
+def parsear_formula(texto: str, d: Datos) -> Expr:
+    return expresiones.parsear(texto, (d.nombre_x,))
