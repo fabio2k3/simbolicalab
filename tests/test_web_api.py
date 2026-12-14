@@ -1,0 +1,516 @@
+from __future__ import annotations
+
+import http.client
+import json
+import os
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+os.environ["SIMBOLICALAB_PRUEBAS"] = "1"  
+
+from simbolicalab.conjuntos import kepler_real
+from simbolicalab.rs import Gramatica 
+from simbolicalab.solvers import SolverFuerzaBruta  
+from simbolicalab.web import endpoints, expresiones, nucleo_api as api
+from simbolicalab.web.endpoints import _prueba 
+from simbolicalab.web.servidor import crear_servidor  
+
+TIPOS_VALIDOS = {"int", "float", "str", "bool", "enum", "lista", "csv", "expr"}
+
+
+def _arrancar(**kw):
+    srv = crear_servidor("127.0.0.1", 0, **kw)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+def http_(srv, metodo: str, ruta: str, cuerpo=None, cabeceras=None):
+    c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=60)
+    datos = cuerpo if isinstance(cuerpo, bytes) else (None if cuerpo is None else json.dumps(cuerpo).encode())
+    c.request(metodo, ruta, body=datos, headers=cabeceras or {})
+    r = c.getresponse()
+    crudo = r.read()
+    c.close()
+    return r.status, r, crudo
+
+
+def post(srv, nombre: str, cuerpo=None):
+    estado, r, crudo = http_(srv, "POST", f"/api/{nombre}", cuerpo)
+    return estado, json.loads(crudo)
+
+
+@pytest.fixture(scope="module")
+def srv():
+    s = _arrancar(limite_s=20.0, trabajadores=2)
+    yield s
+    s.cerrar()
+
+
+@pytest.fixture(scope="module")
+def srv_corto():
+    s = _arrancar(limite_s=1.5, trabajadores=1)
+    yield s
+    s.cerrar()
+
+
+@pytest.fixture(scope="module")
+def srv_estatico(tmp_path_factory):
+    raiz = tmp_path_factory.mktemp("web")
+    est = raiz / "static"
+    est.mkdir()
+    (est / "index.html").write_text("<h1>indice</h1>", encoding="utf-8")
+    for nombre, contenido in {"app.js": "1;", "m.mjs": "1;", "estilo.css": "a{}", "datos.json": "{}",
+                              "logo.svg": "<svg/>", "fuente.woff2": "x", "nota.txt": "hola"}.items():
+        (est / nombre).write_text(contenido)
+    (est / ".oculto").write_text("no")
+    (raiz / "secreto.txt").write_text("SECRETO")
+    try:
+        (est / "enlace.txt").symlink_to(raiz / "secreto.txt")
+    except (OSError, NotImplementedError):
+        pass
+    s = _arrancar(limite_s=5.0, trabajadores=1, estatico=est)
+    yield s
+    s.cerrar()
+
+
+def test_catalogo_coherente(srv):
+    estado, r, crudo = http_(srv, "GET", "/api/_catalogo")
+    cat = json.loads(crudo)
+    assert estado == 200 and r.getheader("Content-Type").startswith("application/json")
+    nombres = [e["nombre"] for e in cat["endpoints"]]
+    assert nombres == [e.nombre for e in api.visibles()] and "datasets" in nombres
+    assert not any(n.startswith("_") for n in nombres)  # los de prueba no se publican
+    assert {t["id"] for t in cat["temas"]} >= {"tema1", "tema2", "tema3", "libre", "capstone", "auxiliar"}
+    assert cat["limites"]["max_cuerpo_bytes"] == 1_048_576 and cat["limites"]["tiempo_limite_s"] == 20.0
+    for e in cat["endpoints"]:
+        assert e["metodo"] == "POST" and e["ruta"] == f"/api/{e['nombre']}" and e["titulo"] and e["descripcion"]
+        for p in e["parametros"]:
+            assert p["tipo"] in TIPOS_VALIDOS and p["etiqueta"] and "ayuda" in p
+            if p["tipo"] == "enum":
+                assert p["opciones"] and (p["defecto"] in p["opciones"] or p["defecto"] is None)
+            if not p["obligatorio"] and p["defecto"] is not None:
+                real = api.ENDPOINTS[e["nombre"]]
+                prm = next(q for q in real.parametros if q.nombre == p["nombre"])
+                assert prm.normalizar(None) is not None  
+            if p["minimo"] is not None and p["maximo"] is not None:
+                assert p["minimo"] <= p["maximo"]
+
+
+def test_presets_son_validos_contra_los_parametros_de_datos():
+    from simbolicalab.web.endpoints.comunes import params_conjunto
+    definidos = {p.nombre: p for p in params_conjunto(completo=True)}
+    assert len(api.PRESETS) >= 3
+    etiquetas = {p["etiqueta"] for p in api.PRESETS}
+    assert {"Kepler real", "Kepler con mucho ruido", "Oscilador"} <= etiquetas
+    for pre in api.PRESETS:
+        for k, v in pre["parametros"].items():
+            assert definidos[k].normalizar(v) is not None
+
+
+def test_salud(srv):
+    estado, _, crudo = http_(srv, "GET", "/api/_salud")
+    s = json.loads(crudo)
+    assert estado == 200 and s["ok"] and s["version"] and s["hora"] and s["endpoints"] == len(api.visibles())
+
+
+
+def test_envoltura_exito_con_costo_y_traza(srv):
+    estado, r = post(srv, "_prueba_ejemplo", {"n": 4, "max_eventos": 2})
+    assert estado == 200 and r["ok"] is True and r["endpoint"] == "_prueba_ejemplo"
+    assert set(r) == {"ok", "endpoint", "parametros", "datos", "costo", "tiempo_ms", "advertencias"}
+    assert r["parametros"]["n"] == 4 and r["parametros"]["modo"] == "a" and r["parametros"]["f"] == "x + 1"
+    assert r["parametros"]["valores"] == [1, 2] and r["parametros"]["presupuesto"] == 1000
+    assert r["costo"] == {"operaciones": 8, "por_categoria": {"suma": 8}}
+    assert r["datos"]["suma"] == 6
+    assert r["datos"]["traza"]["truncada"] is True and len(r["datos"]["traza"]["eventos"]) == 2
+
+
+def test_cuerpo_vacio_usa_valores_por_defecto(srv):
+    estado, r = post(srv, "_prueba_ejemplo")
+    assert estado == 200 and r["parametros"]["n"] == 3 and r["costo"]["operaciones"] == 6
+
+
+def test_endpoint_sin_contador_da_costo_null(srv):
+    _, r = post(srv, "datasets")
+    assert r["costo"] is None
+
+
+def test_presupuesto_agotado_es_422(srv):
+    estado, r = post(srv, "_prueba_ejemplo", {"presupuesto": 3})
+    assert estado == 422 and r["error"]["tipo"] == "presupuesto_agotado"
+
+
+def test_presupuesto_registrado_cuenta_las_operaciones_reales_del_solver():
+    ctx = api.Contexto()
+    d = kepler_real()
+    res = SolverFuerzaBruta(4).resolver(d, Gramatica(variables=("a",)), ctx.presupuesto(100_000))
+    costo = ctx.costo()
+    assert costo["operaciones"] == res.operaciones > 0
+    assert sum(costo["por_categoria"].values()) == costo["operaciones"]
+
+
+
+@pytest.mark.parametrize("cuerpo,parametro", [
+    ({"n": 99}, "n"), ({"n": 0}, "n"), ({"n": "abc"}, "n"), ({"n": 2.5}, "n"), ({"n": True}, "n"),
+    ({"x": 1e9}, "x"), ({"x": "no"}, "x"), ({"modo": "z"}, "modo"), ({"activo": "si"}, "activo"),
+    ({"valores": [1, 999]}, "valores"), ({"valores": [1] * 6}, "valores"), ({"valores": 5}, "valores"),
+    ({"puntos": "1,2"}, "puntos"), ({"puntos": [[1, 2, 3], [4, 5]]}, "puntos"), ({"texto": "x" * 21}, "texto"),
+    ({"presupuesto": 10**9}, "presupuesto"), ({"max_eventos": 10**6}, "max_eventos"),
+    ({"f": "y + 1"}, "f"), ({"inexistente": 1}, "inexistente"),
+])
+def test_validacion_fuera_de_rango_da_422_con_el_parametro(srv, cuerpo, parametro):
+    estado, r = post(srv, "_prueba_ejemplo", cuerpo)
+    assert estado == 422 and r["ok"] is False
+    assert r["error"]["parametro"] == parametro and parametro in r["error"]["mensaje"]
+    assert r["error"]["tipo"] == "parametro_invalido"
+
+
+def test_mensaje_de_rango_incluye_el_rango_valido(srv):
+    _, r = post(srv, "_prueba_ejemplo", {"n": 99})
+    assert "entre 1 y 10" in r["error"]["mensaje"] and "99" in r["error"]["mensaje"]
+
+
+def test_conversiones_de_tipo_aceptadas(srv):
+    _, r = post(srv, "_prueba_ejemplo", {"n": 3.0, "x": 2, "valores": "3, 4", "puntos": "x,y\n1,2\n3,4"})
+    assert r["ok"] and r["parametros"]["n"] == 3 and r["parametros"]["x"] == 2.0
+    assert r["parametros"]["valores"] == [3, 4] and r["parametros"]["puntos"] == [[1.0, 2.0], [3.0, 4.0]]
+
+
+def test_csv_acepta_lista_de_objetos_y_respeta_el_maximo_de_puntos():
+    p = api.Param("p", "csv")
+    assert p.normalizar([{"x": 1, "y": 2}, [3, 4]]) == ((1.0, 2.0), (3.0, 4.0))
+    with pytest.raises(api.ParametroInvalido, match="5000"):
+        p.normalizar([[i, i] for i in range(5001)])
+    with pytest.raises(api.ParametroInvalido, match="5000"):
+        p.normalizar("\n".join(f"{i},{i}" for i in range(5001)))
+    with pytest.raises(api.ParametroInvalido):
+        p.normalizar("1,nan\n2,3")
+
+
+def test_param_rechaza_definiciones_invalidas():
+    with pytest.raises(ValueError):
+        api.Param("a", "inventado")
+    with pytest.raises(ValueError):
+        api.Param("a", "enum", "x") 
+    with pytest.raises(ValueError):
+        api.Param("a", "int", 50, 1, 10)  
+
+
+def test_parametro_obligatorio():
+    p = api.Param("a", "int")
+    with pytest.raises(api.ParametroInvalido, match="obligatorio"):
+        p.normalizar(None)
+
+
+
+def test_json_invalido_y_no_objeto_dan_400(srv):
+    for crudo in (b"{no es json", b"[1,2]", b"3", b'{"n": NaN}', b'{"n": Infinity}', b"\xff\xfe"):
+        estado, r, c = http_(srv, "POST", "/api/_prueba_ejemplo", crudo)
+        assert estado == 400 and json.loads(c)["error"]["tipo"] == "cuerpo_invalido", crudo
+
+
+def test_cuerpo_demasiado_grande_da_413(srv):
+    estado, _, c = http_(srv, "POST", "/api/_prueba_ejemplo", b" " * (api.LIMITES["max_cuerpo_bytes"] + 1))
+    assert estado == 413 and json.loads(c)["error"]["tipo"] == "cuerpo_demasiado_grande"
+
+
+def test_json_muy_anidado_no_tumba_el_servidor(srv):
+    estado, _, _ = http_(srv, "POST", "/api/_prueba_ejemplo", b"[" * 200_000 + b"]" * 200_000)
+    assert estado in (400, 413)
+    assert post(srv, "_prueba_ejemplo")[0] == 200
+
+
+
+def test_404_y_405_en_json(srv):
+    estado, r = post(srv, "no_existe")
+    assert estado == 404 and r["ok"] is False and r["error"]["tipo"] == "no_encontrado"
+    estado, rr, c = http_(srv, "GET", "/api/_prueba_ejemplo")
+    assert estado == 405 and rr.getheader("Allow") == "POST" and json.loads(c)["error"]["tipo"] == "metodo_no_permitido"
+    estado, rr, c = http_(srv, "POST", "/api/_catalogo", {})
+    assert estado == 405 and "GET" in rr.getheader("Allow")
+    estado, rr, c = http_(srv, "DELETE", "/api/_prueba_ejemplo")
+    assert estado == 405
+    estado, _, c = http_(srv, "GET", "/api/inventado")
+    assert estado == 404 and json.loads(c)["ok"] is False
+    estado, _, _ = http_(srv, "POST", "/index.html", {})
+    assert estado == 405
+
+
+
+def test_marcador_index_en_raiz_y_rutas_sin_extension(srv):
+    for ruta in ("/", "/index.html", "/capitulo/3", "/#/tema1", "/ruta?x=1"):
+        estado, r, c = http_(srv, "GET", ruta)
+        assert estado == 200 and r.getheader("Content-Type").startswith("text/html; charset=utf-8"), ruta
+        assert b"API" in c and b"/api/_catalogo" in c
+
+
+@pytest.mark.parametrize("ruta,mime", [
+    ("/app.js", "application/javascript; charset=utf-8"), ("/m.mjs", "application/javascript; charset=utf-8"),
+    ("/estilo.css", "text/css; charset=utf-8"), ("/datos.json", "application/json; charset=utf-8"),
+    ("/logo.svg", "image/svg+xml"), ("/fuente.woff2", "font/woff2"), ("/nota.txt", "text/plain; charset=utf-8"),
+])
+def test_mime_correcto(srv_estatico, ruta, mime):
+    estado, r, _ = http_(srv_estatico, "GET", ruta)
+    assert estado == 200 and r.getheader("Content-Type").startswith(mime)
+
+
+def test_estaticos_inexistentes_y_bloqueo_de_escapes(srv_estatico):
+    assert http_(srv_estatico, "GET", "/no_existe.js")[0] == 404
+    assert http_(srv_estatico, "GET", "/sub/no_existe.css")[0] == 404
+    ataques = ["/../secreto.txt", "/%2e%2e/secreto.txt", "/..%2fsecreto.txt", "/a/../../secreto.txt",
+               "/..\\secreto.txt", "/%5c..%5csecreto.txt", "//etc/passwd.txt", "/C:/Windows/win.ini",
+               "/.oculto", "/%00.js", "/enlace.txt"]
+    for ruta in ataques:
+        estado, _, c = http_(srv_estatico, "GET", ruta)
+        assert b"SECRETO" not in c, ruta
+        assert estado in (404, 200) and (estado == 404 or b"indice" in c), ruta
+    assert http_(srv_estatico, "GET", "/../secreto.txt")[0] == 404
+    assert http_(srv_estatico, "GET", "/enlace.txt")[0] in (404,)
+
+
+
+@pytest.mark.parametrize("malicioso", [
+    "__import__('os').system('touch {marca}')", "exec('open(\"{marca}\",\"w\")')", "x.__class__.__mro__",
+    "eval('1')", "(lambda: 1)()", "x ** 2", "[x for x in range(3)]", "open('{marca}','w')",
+    "x; import os", "sqrt(x, x)", "pi", "x if x else 1",
+])
+def test_expresion_maliciosa_se_rechaza_sin_ejecutarse(srv, tmp_path, malicioso):
+    marca = tmp_path / "pwned"
+    estado, r = post(srv, "_prueba_ejemplo", {"f": malicioso.format(marca=str(marca).replace("\\", "/"))})
+    assert estado == 422 and r["error"]["parametro"] == "f"
+    assert not marca.exists()
+
+
+def test_parser_seguro_acepta_la_gramatica_y_reproduce_a_cadena():
+    from simbolicalab.rs import a_cadena, evaluar
+    for s in ("a * sqrt(a)", "(x + 1) / (x - 1)", "-2 * x + 3", "2 * exp(-0.2 * t) * sin(6.28 * t)", "neg(x)"):
+        e = expresiones.parsear(s)
+        assert a_cadena(expresiones.parsear(a_cadena(e))) == a_cadena(e)
+    assert evaluar(expresiones.parsear("a * sqrt(a)"), {"a": 4.0}) == 8.0
+    assert expresiones.arbol_de(expresiones.parsear("x + 1"))["hijos"][1] == {"tipo": "const", "op": "1", "hijos": []}
+
+
+def test_parser_respeta_limites_de_tamano():
+    with pytest.raises(expresiones.ErrorSintaxis):
+        expresiones.parsear("x" + " + x" * 100)  
+    with pytest.raises(expresiones.ErrorSintaxis):
+        expresiones.parsear("(" * 500 + "x" + ")" * 500, max_nodos=10_000, max_largo=10_000)
+    with pytest.raises(expresiones.ErrorSintaxis):
+        expresiones.parsear("1e999")
+
+
+
+
+def test_limpiar_tipos_exoticos():
+    _, r = 200, api.llamar("_prueba_serializacion")["datos"]
+    assert r["entero_enorme"] == str(2**80) and r["entero_seguro"] == 2**40
+    assert r["nan"] is None and r["inf"] is None
+    assert r["fraccion"] == {"texto": "1/3", "valor": 1 / 3}
+    assert r["conjunto"] == [1, 2, 3] and r["tupla"] == [1, 2] and r["enum"] == "rojo"
+    assert r["dataclass"] == {"x": 1.0, "y": 2.0} and r["expr"] == "x + 1"
+    assert r["claves"] == {"1": "a", "[1,2]": "b", "x + 1": "c"}
+    assert r["frozenset"] == ["a", "b"] and r["complejo"] == {"re": 1.0, "im": 2.0}
+    json.dumps(r, allow_nan=False)
+
+
+def test_limpiar_entero_gigante_y_profundidad():
+    assert api.limpiar(10**5000).startswith("≈2^")
+    anidado: list = []
+    for _ in range(200):
+        anidado = [anidado]
+    with pytest.raises(ValueError):
+        api.limpiar(anidado)
+
+
+def test_serializacion_por_http_es_json_estricto(srv):
+    estado, _, c = http_(srv, "POST", "/api/_prueba_serializacion", {})
+    assert estado == 200
+    json.loads(c, parse_constant=lambda s: (_ for _ in ()).throw(AssertionError(s)))
+
+
+def test_error_interno_no_filtra_detalles_y_el_servidor_sigue_vivo(srv):
+    estado, r = post(srv, "_prueba_error")
+    assert estado == 500 and r["error"]["tipo"] == "error_interno"
+    assert "secreto" not in json.dumps(r) and "Traceback" not in json.dumps(r) and "ref." in r["error"]["mensaje"]
+    assert post(srv, "_prueba_ejemplo")[0] == 200
+
+
+def test_valueerror_del_paquete_es_422(srv):
+    estado, r = post(srv, "_prueba_valor")
+    assert estado == 422 and r["error"]["tipo"] == "entrada_invalida" and "vacío" in r["error"]["mensaje"]
+
+
+def test_tiempo_limite_da_504_y_el_servidor_sigue_vivo(srv_corto):
+    t0 = time.perf_counter()
+    estado, r = post(srv_corto, "_prueba_lento", {"segundos": 60})
+    dt = time.perf_counter() - t0
+    assert estado == 504 and r["error"]["tipo"] == "tiempo_agotado" and "1.5" in r["error"]["mensaje"]
+    assert dt < 10
+    estado, r = post(srv_corto, "_prueba_lento", {"segundos": 0.05}) 
+    assert estado == 200 and r["datos"]["dormido"] == 0.05
+
+
+def test_peticiones_concurrentes(srv):
+    resultados = []
+
+    def llamar():
+        resultados.append(post(srv, "_prueba_lento", {"segundos": 0.3})[0])
+
+    hilos = [threading.Thread(target=llamar) for _ in range(5)]
+    [h.start() for h in hilos]
+    [h.join() for h in hilos]
+    assert resultados == [200] * 5
+
+
+
+def test_azar_es_determinista_con_la_misma_semilla(srv):
+    a = post(srv, "_prueba_azar", {"semilla": 7})[1]
+    b = post(srv, "_prueba_azar", {"semilla": 7})[1]
+    c = post(srv, "_prueba_azar", {"semilla": 8})[1]
+    assert a["datos"] == b["datos"] and a["datos"] != c["datos"] and a["parametros"]["semilla"] == 7
+
+
+
+def test_datasets_usa_las_funciones_reales(srv):
+    _, r = post(srv, "datasets")
+    ids = [c["id"] for c in r["datos"]["conjuntos"]]
+    assert ids == ["kepler_real", "kepler_sintetico", "oscilador", "contraejemplo_poda", "ley_construida"]
+    k = r["datos"]["conjuntos"][0]
+    assert k["n"] == 8 and k["nombre_x"] == "a" and k["ley_oculta"] == "a * sqrt(a)"
+    real = kepler_real()
+    assert [(q["x"], q["y"]) for q in k["puntos"]] == list(zip(real.xs, real.ys))
+    assert len(k["curva_ley"]) == 200
+
+
+def test_datasets_n_y_ruido_se_propagan_y_son_deterministas(srv):
+    a = post(srv, "datasets", {"conjunto": "kepler_sintetico", "n": 12, "ruido": 0.1, "semilla": 3})[1]
+    b = post(srv, "datasets", {"conjunto": "kepler_sintetico", "n": 12, "ruido": 0.1, "semilla": 3})[1]
+    assert a["datos"] == b["datos"] and a["datos"]["conjuntos"][0]["n"] == 12
+    assert a["datos"]["conjuntos"][0]["parametros_usados"]["ruido"] == 0.1
+
+
+def test_datasets_ley_construida_con_expresion_del_usuario(srv):
+    _, r = post(srv, "datasets", {"conjunto": "ley_construida", "expresion": "x * x", "n": 5, "x_min": 1, "x_max": 5})
+    pts = r["datos"]["conjuntos"][0]["puntos"]
+    assert [p["y"] for p in pts] == [1.0, 4.0, 9.0, 16.0, 25.0]
+    estado, r = post(srv, "datasets", {"conjunto": "ley_construida", "expresion": "z + 1"})
+    assert estado == 422 and r["error"]["parametro"] == "expresion"
+    estado, r = post(srv, "datasets", {"conjunto": "ley_construida", "x_min": 5, "x_max": 1})
+    assert estado == 422 and r["error"]["parametro"] == "x_max"
+
+
+def _catalogo_publico():
+    return [e.a_dict() for e in api.visibles()]
+
+
+def _fuera(prm: dict, lado: str):
+    """Un valor claramente fuera del rango (en flotantes, +1 podría no cambiar nada, p. ej. 1e18)."""
+    ref = prm["maximo"] if lado == "max" else prm["minimo"]
+    paso = 1 if prm["tipo"] == "int" or prm.get("elemento") == "int" else max(1.0, abs(ref))
+    return ref + paso if lado == "max" else ref - paso
+
+
+def _casos_fuera_de_rango():
+    casos = []
+    for e in _catalogo_publico():
+        for prm in e["parametros"]:
+            numerico = prm["tipo"] in ("int", "float") or (prm["tipo"] == "lista" and prm["elemento"] != "str")
+            if not numerico:
+                continue
+            for lado in ("max", "min"):
+                if prm["maximo" if lado == "max" else "minimo"] is None:
+                    continue
+                v = _fuera(prm, lado)
+                casos.append((e["nombre"], prm["nombre"], [v] if prm["tipo"] == "lista" else v))
+    return casos
+
+
+@pytest.mark.parametrize("nombre,parametro,valor", _casos_fuera_de_rango())
+def test_todo_parametro_numerico_rechaza_valores_fuera_de_rango(nombre, parametro, valor):
+    codigo, r = api.despachar(nombre, {parametro: valor})
+    assert codigo == 422 and r["error"]["parametro"] == parametro and parametro in r["error"]["mensaje"]
+
+
+@pytest.mark.parametrize("nombre", [e["nombre"] for e in _catalogo_publico()])
+def test_todo_endpoint_responde_por_http_con_la_envoltura_uniforme(srv, nombre):
+    estado, r = post(srv, nombre)
+    assert estado == 200 and r["ok"] is True and r["endpoint"] == nombre
+    assert set(r) == {"ok", "endpoint", "parametros", "datos", "costo", "tiempo_ms", "advertencias"}
+    declarado = api.ENDPOINTS[nombre].cuenta_operaciones
+    assert (r["costo"] is not None) == declarado
+    if declarado:
+        assert isinstance(r["costo"]["operaciones"], int) and sum(r["costo"]["por_categoria"].values()) == r["costo"]["operaciones"]
+
+
+
+def test_t1_validaciones_especificas():
+    assert api.despachar("t1_oraculo", {"max_tam": 9})[0] == 422
+    codigo, r = api.despachar("t1_oraculo", {"unarios": ["sqrt", "tan"]})
+    assert codigo == 422 and r["error"]["parametro"] == "unarios"
+    codigo, r = api.despachar("t1_turing", {"entrada": "01a"})
+    assert codigo == 422 and r["error"]["parametro"] == "entrada"
+    codigo, r = api.despachar("t1_mochila_bits", {"pesos": [1, 2], "valores": [1]})
+    assert codigo == 422 and r["error"]["parametro"] == "valores"
+    codigo, r = api.despachar("t1_asintotica", {"f": "m * 2"})
+    assert codigo == 422 and r["error"]["parametro"] == "f"
+    codigo, r = api.despachar("t1_oraculo", {"conjunto": "oscilador", "metrica": "relativo"})
+    assert codigo == 422 or r["ok"]  
+
+def test_t1_oraculo_costo_incluye_solver_y_referencia():
+    r = api.llamar("t1_oraculo")
+    d = r["datos"]
+    assert d["espacio"]["costo_real"] == d["resultado"]["operaciones"] == d["espacio"]["costo_teorico"]
+    assert r["costo"]["operaciones"] >= d["resultado"]["operaciones"] + d["referencia_media"]["operaciones"]
+    assert d["resultado"]["formula"] == "a * sqrt(a)" and d["mejora_sobre_media"] > 1000
+
+
+def test_t1_oraculo_presupuesto_agotado_es_un_resultado_parcial_con_advertencia():
+    r = api.llamar("t1_oraculo", {"max_tam": 8, "presupuesto": 20_000})
+    assert r["ok"] and r["datos"]["resultado"]["agotado"] and r["advertencias"]
+    assert r["datos"]["espacio"]["coincide"] is None and r["costo"]["operaciones"] <= 20_100 + 100
+
+
+def test_t1_oraculo_con_ruido_es_determinista_y_cambia_con_la_semilla():
+    base = {"conjunto": "kepler_sintetico", "ruido": 0.1, "n": 20}
+    a = api.llamar("t1_oraculo", {**base, "semilla": 1})["datos"]["resultado"]["error"]
+    b = api.llamar("t1_oraculo", {**base, "semilla": 1})["datos"]["resultado"]["error"]
+    c = api.llamar("t1_oraculo", {**base, "semilla": 2})["datos"]["resultado"]["error"]
+    assert a == b != c
+
+
+def test_t1_traza_se_acota_y_marca_truncada():
+    r = api.llamar("t1_turing", {"entrada": "0" * 20, "max_eventos": 10})["datos"]["traza"]
+    assert len(r["eventos"]) == 10 and r["truncada"] is True and r["eventos"][0]["tipo"] == "paso"
+    r = api.llamar("t1_turing", {"entrada": "01", "max_eventos": 500})["datos"]["traza"]
+    assert r["truncada"] is False and r["total"] == len(r["eventos"])
+
+
+def test_t1_formas_de_datos_para_graficar():
+    o = api.llamar("t1_oraculo")["datos"]
+    assert set(o["puntos"][0]) == {"x", "y"} and len(o["resultado"]["curva"]) == 200
+    assert set(o["resultado"]["residuos"][0]) == {"x", "y", "observado", "predicho"}
+    assert o["resultado"]["arbol"]["op"] == "*" and len(o["resultado"]["arbol"]["hijos"]) == 2
+    s = api.llamar("t1_splay")["datos"]["heuristicas"][0]["arbol_final"]
+    assert set(s) == {"raiz", "nodos"} and set(s["nodos"][0]) == {"clave", "izq", "der"}
+    a = api.llamar("t1_cotas_orden")["datos"]["arbol_de_decision"]["arbol"]
+    assert "pregunta" in a and "si" in a and "no" in a
+
+
+def test_t1_numeros_enormes_llegan_como_texto():
+    e = api.llamar("t1_espacio", {"max_tam": 30})["datos"]["filas"][-1]
+    assert isinstance(e["formulas"], str) and isinstance(e["costo_operaciones"], str)
+    assert isinstance(api.llamar("t1_espacio")["datos"]["filas"][0]["formulas"], int)
+
+
+def test_t1_peor_caso_de_los_endpoints_mas_caros_cabe_en_el_limite():
+    t0 = time.perf_counter()
+    r = api.llamar("t1_union_find", {"n": 2000, "consultas": 2000})
+    assert r["ok"] and time.perf_counter() - t0 < 10
+
+
+def test_autotest_en_proceso_pasa():
+    from simbolicalab.web import autotest
+    assert autotest.main([]) == 0
