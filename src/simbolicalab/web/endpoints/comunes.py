@@ -4,7 +4,7 @@ import random
 from typing import Any, Mapping, Sequence
 
 from ...conjuntos import (contraejemplo_de_la_poda, datos_desde_expresion, kepler_real, kepler_sintetico, oscilador_sintetico)
-from ...rs.expresion import Expr, evaluar
+from ...rs.expresion import Expr, evaluar, Const, tamano
 from ...rs import Datos, Gramatica
 from ...rs.error import METRICAS
 from .. import expresiones
@@ -140,3 +140,32 @@ def residuos_de(e: Expr, d: Datos) -> list[dict[str, float]]:
 
 def parsear_formula(texto: str, d: Datos) -> Expr:
     return expresiones.parsear(texto, (d.nombre_x,))
+
+def param_variable(defecto: str = "x") -> Param:
+    return Param("variable", "enum", defecto, opciones=("x", "t", "a", "n"), etiqueta="Variable",
+                 ayuda="Nombre de la variable independiente de la gramática.")
+
+
+def gramatica_con_variable(p: Mapping[str, Any]) -> Gramatica:
+    return Gramatica(variables=(_g(p, "variable", "x"),), constants=tuple(_g(p, "constantes", (1.0, 2.0))),
+                     unarios=tuple(_g(p, "unarios", ("sqrt",))), binarios=tuple(_g(p, "binarios", ("+", "-", "*", "/"))))
+
+
+def info_gramatica(g: Gramatica) -> dict[str, Any]:
+    return {"variables": list(g.variables), "constantes": list(g.constants), "unarios": list(g.unarios),
+            "binarios": list(g.binarios), "terminales": g.n_terminales}
+
+
+def expr_de(resultado_expresion: Any) -> Expr | None:
+    if resultado_expresion is None or isinstance(resultado_expresion, (Const, Expr.__args__)):
+        return resultado_expresion
+    return Const(float(resultado_expresion))
+
+
+def resumen_resultado(res: Any, d: Datos, con_series: bool = True) -> dict[str, Any]:
+    e = expr_de(res.expresion)
+    salida: dict[str, Any] = {"formula": e, "tamano": tamano(e) if e is not None else None, "error": res.error,
+                              "operaciones": res.operaciones, "agotado": res.agotado, "detalle": res.detalle}
+    if con_series and e is not None:
+        salida.update(arbol=expresiones.arbol_de(e), curva=curva_de(e, d), residuos=residuos_de(e, d))
+    return salida

@@ -154,7 +154,7 @@ def parsear_csv(texto: str, max_puntos: int) -> list[tuple[float, float]]:
             raise _Rechazo(f"admite como máximo {max_puntos} puntos")
     return pares
 
-
+_ENTERO_SEGURO = 2**53
 TIPOS = ("int", "float", "str", "bool", "enum", "lista", "csv", "expr")
 
 
@@ -182,6 +182,10 @@ class Param:
             raise ValueError(f"Param {self.nombre!r}: un enum necesita opciones")
         if self.tipo == "lista" and self.elemento not in ("int", "float", "str"):
             raise ValueError(f"Param {self.nombre!r}: elemento inválido {self.elemento!r}")
+        entero = self.tipo == "int" or (self.tipo == "lista" and self.elemento == "int")
+        for lim in (self.minimo, self.maximo):
+            if entero and lim is not None and abs(lim) > _ENTERO_SEGURO:
+                raise ValueError(f"Param {self.nombre!r}: un rango entero no puede pasar de 2^53")
         if self.opciones is not None:
             object.__setattr__(self, "opciones", tuple(self.opciones))
         if self.defecto is not None:
