@@ -149,7 +149,7 @@ def _c_conteo(r: dict) -> bool:
 @endpoint("t1_identificacion", TEMA, CAP, "Identificar la ley: diseño de experimento",
           "Entre las fórmulas distinguibles en los x del conjunto, calcula la cota ⌈log₂ K⌉ de consultas «¿f(x) ≤ umbral?», "
           "construye el mejor diseño de experimento y el camino de consultas que identifica la ley oculta.",
-          [*c.params_conjunto(), *c.params_gramatica(), Param("max_tam", "int", 4, 1, 5, etiqueta="Tamaño máximo")],
+          [*c.con_maximo(c.params_conjunto(), n=150), *c.params_gramatica(), Param("max_tam", "int", 4, 1, 5, etiqueta="Tamaño máximo")],
           cuenta_operaciones=True)
 
 def t1_identificacion(p: Params, ctx: Contexto) -> dict:
