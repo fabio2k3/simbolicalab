@@ -10,6 +10,8 @@ from ...rs.error import METRICAS
 from .. import expresiones
 from ..nucleo_api import LIMITES, ParametroInvalido, Param
 
+import dataclasses
+
 CONJUNTOS_BASICOS = ("kepler_real", "kepler_sintetico", "oscilador", "contraejemplo_poda")
 CONJUNTOS_TODOS = CONJUNTOS_BASICOS + ("ley_construida", "personalizado")
 
@@ -169,3 +171,22 @@ def resumen_resultado(res: Any, d: Datos, con_series: bool = True) -> dict[str, 
     if con_series and e is not None:
         salida.update(arbol=expresiones.arbol_de(e), curva=curva_de(e, d), residuos=residuos_de(e, d))
     return salida
+
+def con_defecto(params: Sequence[Param], **defectos: Any) -> list[Param]:
+    """Copia una lista de Param cambiando el valor por defecto de algunos (p. ej. conjunto="oscilador", n=128)."""
+    nombres = {p.nombre for p in params}
+    desconocidos = set(defectos) - nombres
+    if desconocidos:
+        raise ValueError(f"parámetros inexistentes: {sorted(desconocidos)}")
+    return [dataclasses.replace(p, defecto=defectos[p.nombre]) if p.nombre in defectos else p for p in params]
+
+
+def con_maximo(params: Sequence[Param], **maximos: Any) -> list[Param]:
+    """Copia una lista de Param recortando el máximo de algunos (endpoints cuyo costo crece con n)."""
+    nombres = {p.nombre for p in params}
+    if set(maximos) - nombres:
+        raise ValueError(f"parámetros inexistentes: {sorted(set(maximos) - nombres)}")
+    return [dataclasses.replace(p, maximo=maximos[p.nombre]) if p.nombre in maximos else p for p in params]
+
+
+MAX_TRABAJO_EXACTO = 20_000_000  # ≈ 3 s: tope de las búsquedas exactas que el Contador no mide (≈150 ns por unidad)

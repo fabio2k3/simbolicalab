@@ -8,6 +8,10 @@ from . import t1_modelos
 from . import t1_correctitud 
 from . import t1_amortizado  
 from . import t1_cotas  
+from . import t2_espectral  
+from . import t2_golosos  
+from . import t2_dp  
+from . import t2_mochila  
 
 if os.environ.get("SIMBOLICALAB_PRUEBAS") == "1":  
     from . import _prueba  
