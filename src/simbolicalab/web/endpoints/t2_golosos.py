@@ -123,7 +123,7 @@ def _c_pares(r: dict) -> bool:
            Param("reduccion", "enum", "paralelas", opciones=tuple(REDUCCIONES), etiqueta="Reducción de la biblioteca",
                  ayuda="ninguna, paralelas (quita columnas proporcionales) o base (solo una base lineal)."),
            param_presupuesto(2_000_000, 4_000_000)],
-          cuenta_operaciones=True)
+          cuenta_operaciones=True, heuristico=True)
 
 def t2_goloso(p: Params, ctx: Contexto) -> dict:
     d = c.datos_de(p)

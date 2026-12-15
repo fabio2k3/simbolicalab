@@ -35,7 +35,7 @@ def _espectro_serie(e) -> list[dict[str, float]]:
            Param("refinar", "enum", "ajuste", opciones=REFINADOS, etiqueta="Refinamiento de la frecuencia"),
            Param("min_ciclos", "float", 2.0, 0.0, 50.0, etiqueta="Mínimo de ciclos en la ventana"),
            param_presupuesto(1_000_000)],
-          cuenta_operaciones=True)
+           cuenta_operaciones=True, heuristico=True)
 
 def t2_espectro(p: Params, ctx: Contexto) -> dict:
     d = c.datos_de(p)

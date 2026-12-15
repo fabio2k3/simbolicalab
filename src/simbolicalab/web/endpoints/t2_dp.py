@@ -154,7 +154,7 @@ def _c_biblioteca(r: dict) -> bool:
 
            Param("gamma", "float", 1.0, 0.0, 5.0, etiqueta="γ del BIC extendido"),
            param_presupuesto(2_000_000, 4_000_000)],
-          cuenta_operaciones=True)
+          cuenta_operaciones=True, heuristico=True)
 def t2_seleccion_modelo(p: Params, ctx: Contexto) -> dict:
     d = c.datos_de(p)
     cont = ctx.contador(p.presupuesto)

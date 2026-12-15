@@ -410,10 +410,6 @@ def traza_a_datos(tz: Traza) -> dict[str, Any]:
     return {"eventos": tz.a_lista(), "truncada": tz.truncada, "total": len(tz.eventos)}
 
 
-# --------------------------------------------------------------------------- serialización
-
-_ENTERO_SEGURO = 2**53
-
 
 def _clave(k: Any) -> str:
     if isinstance(k, str):
@@ -591,6 +587,9 @@ def despachar(nombre: str, cuerpo: Any) -> tuple[int, dict]:
         if not isinstance(datos, dict):
             raise TypeError(f"{nombre}: el endpoint debe devolver un dict, devolvió {type(datos).__name__}")
         ms = (time.perf_counter() - t0) * 1000.0
+        if ep.heuristico:  
+            datos.setdefault("garantia", "sin_garantia")
+            datos.setdefault("aviso", ep.aviso)
         respuesta = {
             "ok": True, "endpoint": nombre,
             "parametros": {p.nombre: p.mostrar(params[p.nombre]) for p in ep.parametros},
