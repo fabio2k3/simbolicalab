@@ -23,7 +23,7 @@ def _pasos(orden: list[int], elegidos: tuple[int, ...], costos: list[float]) -> 
 
 
 def _orden(costos: list[float]) -> list[int]:
-    return sorted(range(len(costos)), key=lambda i: (costos[i], i))  # mismo criterio que greedy_base
+    return sorted(range(len(costos)), key=lambda i: (costos[i], i))  
 
 
 

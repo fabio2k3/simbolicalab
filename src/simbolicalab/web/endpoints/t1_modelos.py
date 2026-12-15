@@ -26,7 +26,7 @@ def t1_turing(p: Params, ctx: Contexto) -> dict:
     tz = ctx.traza(p.max_eventos)
     try:
         r = m.ejecutar(p.entrada, cabezal, contador=ctx.contador(), traza=tz, limite_pasos=p.limite_pasos)
-    except ValueError as e:  # símbolo fuera del alfabeto de la máquina
+    except ValueError as e:  
         raise ParametroInvalido(f"El parámetro 'entrada' contiene un símbolo que la máquina no reconoce ({e}).", "entrada") from None
     return {
         "maquina": p.maquina, "entrada": p.entrada, "cabezal_inicial": cabezal,

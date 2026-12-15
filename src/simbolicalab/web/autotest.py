@@ -99,7 +99,7 @@ def main(argv: list[str] | None = None) -> int:
                 try:
                     r: Any = c.funcion(resp)
                     ok, extra = (r is not False), ""
-                except Exception as e:  # noqa: BLE001
+                except Exception as e:  
                     ok, extra = False, f" ({type(e).__name__}: {e})"
                 linea(ok, nombre, c.descripcion + extra)
 

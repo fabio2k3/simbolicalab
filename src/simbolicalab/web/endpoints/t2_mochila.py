@@ -68,7 +68,7 @@ def t2_mochila(p: Params, ctx: Contexto) -> dict:
             r = mochila_golosa(pesos, valores, W, cont)
         g, razon = garantias[m]
         if m == "bb" and p.podar and not p.ordenar:
-            g, razon = "sin_garantia", None  # la cota fraccionaria solo es válida con los objetos ordenados por valor/peso
+            g, razon = "sin_garantia", None  
             ctx.advertir("Branch and bound con poda pero sin ordenar por valor/peso: la cota no es válida y puede podar el óptimo.")
         obtenida = referencia.valor / r.valor if r.valor > 0 else (1.0 if referencia.valor == 0 else math.inf)
         filas.append({"metodo": m, "valor": r.valor, "objetos": r.objetos, "peso": r.peso, "operaciones": cont.total - inicio, "nodos": r.nodos,

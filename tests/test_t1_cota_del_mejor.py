@@ -57,7 +57,7 @@ def test_la_instancia_es_consistente_con_lo_que_el_adversario_contesto():
             return atajo(m, c)
 
         p = jugar_contra_el_adversario(espia, n)
-        assert all(p.instancia[i] == 1.0 for i in set(vistos))      #
+        assert all(p.instancia[i] == 1.0 for i in set(vistos))      
 
 
 def test_la_instancia_cruel_hace_que_otra_candidata_sea_la_mejor():

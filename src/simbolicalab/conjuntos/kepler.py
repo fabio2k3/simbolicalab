@@ -5,7 +5,6 @@ import random
 
 from ..rs.datos import Datos
 
-# (nombre, semieje mayor en UA, período en años)
 PLANETAS : tuple[tuple[str, float, float], ...] = (
     ("Mercurio", 0.387, 0.241 ),
     ("Venus", 0.723, 0.615),

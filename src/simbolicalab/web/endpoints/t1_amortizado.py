@@ -27,10 +27,10 @@ CAP = "Análisis amortizado y estructuras"
 
 def t1_contador_binario(p: Params, ctx: Contexto) -> dict:
     libro = analizar_incrementos(p.k)
-    total_ejecucion = incrementar_k_veces(p.k, ctx.contador())  # misma ejecución, pasos contados en el Contador
+    total_ejecucion = incrementar_k_veces(p.k, ctx.contador())  
     phi, serie = libro.potencial_inicial, []
     for i, (real, amort) in enumerate(zip(libro.costos_reales, libro.costos_amortizados), 1):
-        phi += amort - real  # el potencial se deduce de la definición amortizado = real + Φ_i − Φ_(i-1)
+        phi += amort - real  
         serie.append({"i": i, "real": real, "amortizado": amort, "potencial": phi})
     return {"k": p.k, "serie": serie, "total_real": libro.total_real, "total_amortizado": libro.total_amortizado,
             "max_real": libro.max_real, "max_amortizado": libro.max_amortizado, "potencial_final": libro.potencial,

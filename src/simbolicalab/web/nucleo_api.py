@@ -1,23 +1,25 @@
 from __future__ import annotations
 
-import dataclasses
-import enum
-import json
-import uuid
 import logging
 import math
+import dataclasses
+import enum
+import uuid
 import time
 import traceback
+import json
+
 from collections import deque
+from datetime import datetime, timezone
 from fractions import Fraction
 from typing import Any, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
 
-from ..nucleo.traza import Evento, Traza
-from ..nucleo.contador import Contador, PresupuestoAgotado
-from ..rs.expresion import Const, Op, Var, a_cadena
 from . import VERSION, expresiones
+from ..nucleo.traza import Evento, Traza
+from ..rs.expresion import Const, Op, Var, a_cadena
+from ..nucleo.contador import Contador, PresupuestoAgotado
+
 
 log = logging.getLogger("simbolicalab.web")
 
@@ -40,9 +42,6 @@ TEMAS: list[dict[str, str]] = [
     {"id": "capstone", "titulo": "Capstone"},
     {"id": "auxiliar", "titulo": "Auxiliares"},
 ]
-
-# --------------------------------------------------------------------------- errores
-
 
 class ErrorApi(Exception):
     http = 500
@@ -99,19 +98,24 @@ def _fmt(v: Any) -> str:
 def _texto_rango(minimo: float | None, maximo: float | None) -> str:
     if minimo is not None and maximo is not None:
         return f"debe estar entre {_fmt(minimo)} y {_fmt(maximo)}"
+    
     if minimo is not None:
         return f"debe ser al menos {_fmt(minimo)}"
+    
     return f"debe ser como máximo {_fmt(maximo)}"
+
 
 
 def _a_numero(v: Any, entero: bool, minimo: float | None, maximo: float | None) -> int | float:
     if isinstance(v, bool):
         raise _Rechazo("debe ser un número, no un booleano")
+    
     if isinstance(v, str):
         try:
             v = int(v.strip()) if entero else float(v.strip())
         except ValueError:
             raise _Rechazo("debe ser un número" + (" entero" if entero else "")) from None
+    
     if not isinstance(v, (int, float)):
         raise _Rechazo("debe ser un número" + (" entero" if entero else ""))
     if entero:
@@ -123,9 +127,11 @@ def _a_numero(v: Any, entero: bool, minimo: float | None, maximo: float | None) 
         v = float(v)
         if not math.isfinite(v):
             raise _Rechazo("debe ser un número finito")
+    
     if (minimo is not None and v < minimo) or (maximo is not None and v > maximo):
         raise _Rechazo(f"{_texto_rango(minimo, maximo)} (se recibió {_fmt(v)})")
     return v
+
 
 
 def parsear_csv(texto: str, max_puntos: int) -> list[tuple[float, float]]:
@@ -139,19 +145,22 @@ def parsear_csv(texto: str, max_puntos: int) -> list[tuple[float, float]]:
         partes = [s for s in re.split(r"[,;\t ]+", linea) if s]
         if len(partes) != 2:
             raise _Rechazo(f"línea {k}: se esperaban 2 columnas (x,y) y hay {len(partes)}")
+        
         try:
             x, y = float(partes[0]), float(partes[1])
         except ValueError:
-            if primera:  # cabecera
+            if primera:  
                 primera = False
                 continue
             raise _Rechazo(f"línea {k}: valores no numéricos") from None
+        
         primera = False
         if not (math.isfinite(x) and math.isfinite(y)):
             raise _Rechazo(f"línea {k}: los valores deben ser finitos")
         pares.append((x, y))
         if len(pares) > max_puntos:
             raise _Rechazo(f"admite como máximo {max_puntos} puntos")
+    
     return pares
 
 _ENTERO_SEGURO = 2**53
@@ -178,16 +187,21 @@ class Param:
     def __post_init__(self) -> None:
         if self.tipo not in TIPOS:
             raise ValueError(f"Param {self.nombre!r}: tipo desconocido {self.tipo!r}")
+        
         if self.tipo == "enum" and not self.opciones:
             raise ValueError(f"Param {self.nombre!r}: un enum necesita opciones")
+        
         if self.tipo == "lista" and self.elemento not in ("int", "float", "str"):
             raise ValueError(f"Param {self.nombre!r}: elemento inválido {self.elemento!r}")
+        
         entero = self.tipo == "int" or (self.tipo == "lista" and self.elemento == "int")
         for lim in (self.minimo, self.maximo):
             if entero and lim is not None and abs(lim) > _ENTERO_SEGURO:
                 raise ValueError(f"Param {self.nombre!r}: un rango entero no puede pasar de 2^53")
+        
         if self.opciones is not None:
             object.__setattr__(self, "opciones", tuple(self.opciones))
+        
         if self.defecto is not None:
             try:
                 object.__setattr__(self, "_defecto_norm", self._convertir(self.defecto))
@@ -196,13 +210,13 @@ class Param:
 
 
     def normalizar(self, valor: Any) -> Any:
-        """Convierte `valor` (None = ausente) al tipo del parámetro o lanza ParametroInvalido."""
         if valor is None:
             if self.defecto is not None:
                 return self._defecto_norm
             if self.opcional:
                 return None
             raise ParametroInvalido(f"Falta el parámetro obligatorio '{self.nombre}'.", self.nombre)
+        
         return self._convertir(valor)
 
 
@@ -217,23 +231,31 @@ class Param:
         t = self.tipo
         if t == "int":
             return _a_numero(v, True, self.minimo, self.maximo)
+        
         if t == "float":
             return _a_numero(v, False, self.minimo, self.maximo)
+        
         if t == "bool":
             if isinstance(v, bool):
                 return v
             raise _Rechazo("debe ser true o false")
+        
         if t == "str":
             return self._texto(v)
+        
         if t == "enum":
             if v not in (self.opciones or ()):
                 raise _Rechazo(f"debe ser uno de: {', '.join(self.opciones or ())} (se recibió {str(v)[:40]!r})")
             return v
+        
         if t == "lista":
             return self._lista(v)
+        
         if t == "csv":
             return self._csv(v)
+        
         return self._expr(v)
+
 
 
     def _texto(self, v: Any) -> str:
@@ -251,8 +273,10 @@ class Param:
         if not isinstance(v, (list, tuple)):
             raise _Rechazo("debe ser una lista")
         tope = self.max_items if self.max_items is not None else 100
+
         if len(v) > tope or len(v) < self.min_items:
             raise _Rechazo(f"debe tener entre {self.min_items} y {tope} elementos (tiene {len(v)})")
+        
         salida = []
         for i, x in enumerate(v, 1):
             try:
@@ -264,6 +288,7 @@ class Param:
                     salida.append(_a_numero(x, self.elemento == "int", self.minimo, self.maximo))
             except _Rechazo as e:
                 raise _Rechazo(f"tiene un elemento inválido (posición {i}): {e}") from None
+        
         return tuple(salida)
 
 
@@ -289,6 +314,7 @@ class Param:
                 pares.append((x, y))
         else:
             raise _Rechazo("debe ser texto CSV o una lista de pares [x, y]")
+        
         if len(pares) < self.min_items:
             raise _Rechazo(f"necesita al menos {self.min_items} puntos (tiene {len(pares)})")
         return tuple(pares)
@@ -305,7 +331,6 @@ class Param:
 
    
     def mostrar(self, valor: Any) -> Any:
-        """Valor normalizado en forma serializable (para `parametros` en la respuesta)."""
         if valor is None:
             return None
         if self.tipo == "expr":
@@ -321,6 +346,7 @@ class Param:
              "opciones": list(self.opciones) if self.opciones is not None else None,
              "etiqueta": self.etiqueta or self.nombre, "ayuda": self.ayuda, "obligatorio":
              self.defecto is None and not self.opcional}
+        
         if self.tipo == "lista":
             d.update(elemento=self.elemento, min_items=self.min_items,
                      max_items=self.max_items if self.max_items is not None else 100)
@@ -333,25 +359,20 @@ class Param:
 
 
 def param_semilla(defecto: int = 0) -> Param:
-    return Param("semilla", "int", defecto, 0, 2**31 - 1, etiqueta="Semilla",
-                 ayuda="Semilla del generador aleatorio; la misma semilla da el mismo resultado.")
+    return Param("semilla", "int", defecto, 0, 2**31 - 1, etiqueta="Semilla", ayuda="Semilla del generador aleatorio; la misma semilla da el mismo resultado.")
 
 
 def param_presupuesto(defecto: int = 1_000_000, maximo: int | None = None) -> Param:
-    return Param("presupuesto", "int", defecto, 1, maximo or LIMITES["max_presupuesto"],
-                 etiqueta="Presupuesto de operaciones",
+    return Param("presupuesto", "int", defecto, 1, maximo or LIMITES["max_presupuesto"], etiqueta="Presupuesto de operaciones",
                  ayuda="Máximo de operaciones elementales; al agotarse, el solver devuelve lo mejor encontrado.")
 
 
 def param_max_eventos(defecto: int = 200) -> Param:
-    return Param("max_eventos", "int", defecto, 1, LIMITES["max_eventos_traza"],
-                 etiqueta="Máximo de eventos de la traza",
+    return Param("max_eventos", "int", defecto, 1, LIMITES["max_eventos_traza"], etiqueta="Máximo de eventos de la traza",
                  ayuda="Cuántos pasos de la traza se devuelven (el resto se descarta y se marca truncada).")
 
 
 class Params(dict):
-    """dict con acceso por atributo: p.n equivale a p["n"]."""
-
     def __getattr__(self, k: str) -> Any:
         try:
             return self[k]
@@ -359,12 +380,8 @@ class Params(dict):
             raise AttributeError(k) from None
 
 
-# --------------------------------------------------------------------------- contexto y costo
-
 
 class PresupuestoRegistrado:
-    """Sustituto de rs/nucleo Presupuesto: cada contador que pide un solver queda registrado en ctx."""
-
     def __init__(self, ctx: "Contexto", operaciones: int | None) -> None:
         self.operaciones, self._ctx = operaciones, ctx
 
@@ -373,8 +390,6 @@ class PresupuestoRegistrado:
 
 
 class Contexto:
-    """Estado de una petición: contadores registrados (costo), advertencias y trazas."""
-
     def __init__(self) -> None:
         self._contadores: list[Contador] = []
         self.advertencias: list[str] = []
@@ -406,31 +421,33 @@ class Contexto:
 
 
 def traza_a_datos(tz: Traza) -> dict[str, Any]:
-    """Forma estándar de una traza en `datos`: {eventos:[{tipo,...}], truncada, total}."""
     return {"eventos": tz.a_lista(), "truncada": tz.truncada, "total": len(tz.eventos)}
 
 
 
 def _clave(k: Any) -> str:
     if isinstance(k, str):
-        return k
+        return k 
     if isinstance(k, enum.Enum):
-        return _clave(k.value)
+        return _clave(k.value) 
     if isinstance(k, (Const, Var, Op)):
         return a_cadena(k)
     if isinstance(k, (tuple, frozenset, set, list)):
         return json.dumps(limpiar(k), ensure_ascii=False, separators=(",", ":"))
+    
     return str(k)
 
 
 def limpiar(x: Any, _prof: int = 0) -> Any:
     if _prof > 80:
         raise ValueError("estructura demasiado profunda para serializar")
+    
     p = _prof + 1
     if isinstance(x, enum.Enum):
         return limpiar(x.value, p)
     if x is None or isinstance(x, (bool, str)):
         return x
+    
     if isinstance(x, int):
         if abs(x) <= _ENTERO_SEGURO:
             return x
@@ -438,8 +455,10 @@ def limpiar(x: Any, _prof: int = 0) -> Any:
             return str(x)
         except ValueError:  
             return f"≈2^{x.bit_length()}"
+    
     if isinstance(x, float):
         return x if math.isfinite(x) else None
+    
     if isinstance(x, Fraction):
         try:
             texto = str(x)
@@ -450,6 +469,7 @@ def limpiar(x: Any, _prof: int = 0) -> Any:
         except OverflowError:
             valor = None
         return {"texto": texto, "valor": valor}
+    
     if isinstance(x, complex):
         return {"re": limpiar(x.real, p), "im": limpiar(x.imag, p)}
     
@@ -480,7 +500,6 @@ def limpiar(x: Any, _prof: int = 0) -> Any:
 
 
 def a_json(respuesta: Any) -> bytes:
-    """JSON compacto en UTF-8; respeta el tope de tamaño de respuesta."""
     texto = json.dumps(respuesta, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
     return texto.encode("utf-8")
 
@@ -506,6 +525,7 @@ class Endpoint:
             if k not in conocidos:
                 raise ParametroInvalido(
                     f"Parámetro desconocido '{k}'. Parámetros válidos: {', '.join(sorted(conocidos)) or '(ninguno)'}.", k)
+        
         valores = Params((p.nombre, p.normalizar(cuerpo.get(p.nombre))) for p in self.parametros)
         if self.validar is not None:
             self.validar(valores)
@@ -536,8 +556,7 @@ def endpoint(nombre: str, tema: str, capitulo: str, titulo: str, descripcion: st
         nombres = [p.nombre for p in parametros]
         if len(set(nombres)) != len(nombres):
             raise ValueError(f"{nombre}: parámetros repetidos")
-        ENDPOINTS[nombre] = Endpoint(nombre, tema, capitulo, titulo, descripcion, tuple(parametros), fn,
-                                     heuristico, aviso, cuenta_operaciones, validar)
+        ENDPOINTS[nombre] = Endpoint(nombre, tema, capitulo, titulo, descripcion, tuple(parametros), fn, heuristico, aviso, cuenta_operaciones, validar)
         return fn
 
     return decorador
@@ -566,7 +585,6 @@ def comprobacion(nombre_endpoint: str, descripcion: str):
     return decorador
 
 
-
 def _error(tipo: str, mensaje: str, http: int, parametro: str | None = None) -> tuple[int, dict]:
     return http, {"ok": False, "error": {"tipo": tipo, "mensaje": mensaje, "parametro": parametro}}
 
@@ -580,10 +598,12 @@ def despachar(nombre: str, cuerpo: Any) -> tuple[int, dict]:
             cuerpo = {}
         if not isinstance(cuerpo, dict):
             raise CuerpoInvalido("El cuerpo debe ser un objeto JSON (o estar vacío).")
+        
         t0 = time.perf_counter()
         params = ep.normalizar(cuerpo)
         ctx = Contexto()
         datos = ep.funcion(params, ctx)
+        
         if not isinstance(datos, dict):
             raise TypeError(f"{nombre}: el endpoint debe devolver un dict, devolvió {type(datos).__name__}")
         ms = (time.perf_counter() - t0) * 1000.0
@@ -597,22 +617,29 @@ def despachar(nombre: str, cuerpo: Any) -> tuple[int, dict]:
             "advertencias": ctx.advertencias,
         }
         return 200, limpiar(respuesta)
+    
     except ErrorApi as e:
         return e.http, e.a_dict()
+    
     except PresupuestoAgotado as e:
         return _error("presupuesto_agotado", f"Se agotó el presupuesto de operaciones ({e}). Aumenta 'presupuesto' o reduce el problema.", 422)
+    
     except ValueError as e:
         log.info("entrada inválida en %s: %s", nombre, e)
         return _error("entrada_invalida", str(e) or "Entrada inválida.", 422)
+    
     except ArithmeticError as e:
         log.info("error numérico en %s: %r", nombre, e)
         return _error("error_numerico", "Un cálculo numérico se desbordó o dividió por cero; reduce los parámetros.", 422)
+    
     except RecursionError:
         return _error("entrada_invalida", "La entrada produce una estructura demasiado profunda.", 422)
+    
     except Exception:
         ref = uuid.uuid4().hex[:8]
         log.error("error interno [%s] en %s:\n%s", ref, nombre, traceback.format_exc())
         return _error("error_interno", f"Error interno del servidor (ref. {ref}); el detalle está en la consola del servidor.", 500)
+
 
 
 def despachar_bytes(nombre: str, cuerpo: Any) -> tuple[int, bytes]:

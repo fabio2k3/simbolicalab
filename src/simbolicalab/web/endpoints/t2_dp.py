@@ -69,12 +69,12 @@ def t2_dp_tamano(p: Params, ctx: Contexto) -> dict:
         "traza": traza_a_datos(tz), "puntos": c.puntos_de(d), "cobertura": None, "sin_poda": None,
     }
 
-    formulas_a_probar = sum(contar_por_size(g, p.max_tam)) * len(d)  # la verificación evalúa todas las fórmulas: no la mide el Contador
+    formulas_a_probar = sum(contar_por_size(g, p.max_tam)) * len(d)  
     if p.verificar_cobertura:
         if p.max_tam <= 6 and not t.agotado and formulas_a_probar <= 1_500_000:
             try:
                 salida["cobertura"] = {"ok": True, **verificar_cobertura(d, g, p.max_tam, p.cifras)}
-            except Exception as e:  # InvarianteViolado: el PD habría perdido funciones
+            except Exception as e:  
                 salida["cobertura"] = {"ok": False, "mensaje": str(e)}
         else:
             ctx.advertir("La verificación de cobertura se omite con max_tam > 6, con el presupuesto agotado o si enumerar todas las fórmulas en todos los puntos pasa de 1,5 M evaluaciones.")

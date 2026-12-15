@@ -12,6 +12,9 @@ from . import t2_espectral
 from . import t2_golosos  
 from . import t2_dp  
 from . import t2_mochila  
+from . import t3_afirmaciones  
+from . import t3_aproximacion  
+from . import t3_aleatorios  
 
 if os.environ.get("SIMBOLICALAB_PRUEBAS") == "1":  
     from . import _prueba  

@@ -173,7 +173,6 @@ def resumen_resultado(res: Any, d: Datos, con_series: bool = True) -> dict[str, 
     return salida
 
 def con_defecto(params: Sequence[Param], **defectos: Any) -> list[Param]:
-    """Copia una lista de Param cambiando el valor por defecto de algunos (p. ej. conjunto="oscilador", n=128)."""
     nombres = {p.nombre for p in params}
     desconocidos = set(defectos) - nombres
     if desconocidos:
@@ -182,11 +181,10 @@ def con_defecto(params: Sequence[Param], **defectos: Any) -> list[Param]:
 
 
 def con_maximo(params: Sequence[Param], **maximos: Any) -> list[Param]:
-    """Copia una lista de Param recortando el máximo de algunos (endpoints cuyo costo crece con n)."""
     nombres = {p.nombre for p in params}
     if set(maximos) - nombres:
         raise ValueError(f"parámetros inexistentes: {sorted(set(maximos) - nombres)}")
     return [dataclasses.replace(p, maximo=maximos[p.nombre]) if p.nombre in maximos else p for p in params]
 
 
-MAX_TRABAJO_EXACTO = 20_000_000  # ≈ 3 s: tope de las búsquedas exactas que el Contador no mide (≈150 ns por unidad)
+MAX_TRABAJO_EXACTO = 20_000_000 
