@@ -15,6 +15,8 @@ from . import t2_mochila
 from . import t3_afirmaciones  
 from . import t3_aproximacion  
 from . import t3_aleatorios  
+from . import t3_exactos
+from . import t3_reducciones
 
 if os.environ.get("SIMBOLICALAB_PRUEBAS") == "1":  
     from . import _prueba  
