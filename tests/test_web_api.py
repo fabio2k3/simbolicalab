@@ -638,6 +638,91 @@ def test_t2_peores_casos_por_http_caben_en_el_limite(srv):
     assert estado == 200 and time.perf_counter() - t0 < 25
 
 
+# --------------------------------------------------------------------------- Tema 3
+
+
+def test_t3_validaciones_especificas():
+    casos = [
+        ("t3_mitm", {"n": 41, "fuente": "aleatoria"}, "n"), ("t3_mitm", {"p": "x"}, None),
+        ("t3_aleatorios", {"p_cruce": 0.8, "p_mutacion": 0.5}, "p_mutacion"), ("t3_aleatorios", {"elitismo": 5, "poblacion": 5}, "elitismo"),
+        ("t3_aleatorios", {"T0": 0.1, "Tf": 1.0}, "Tf"), ("t3_aleatorios", {"n_semillas": 30, "presupuesto": 2_000_000}, "presupuesto"),
+        ("t3_aleatorios", {"conjunto": "kepler_sintetico", "n": 2000, "max_tam": 6}, "max_tam"),
+        ("t3_curva_exito", {"presupuestos": [100_000, 2_000_000], "n_semillas": 30}, "presupuestos"),
+        ("t3_monte_carlo", {"e1": "sqrt(x)", "e2": "x"}, "e1"), ("t3_monte_carlo", {"p": "7"}, "p"),
+        ("t3_bb", {"k": 5, "max_tam": 1}, "k"), ("t3_baterias", {"ids": ["no_existe"]}, "ids"),
+        ("t3_reduccion", {"objetivo": 0}, "objetivo"), ("t3_reduccion", {"pesos": [0, 2]}, "pesos"),
+        ("t3_afirmaciones", {"estado": "inventado"}, "estado"), ("t3_mapa", {"garantia": "magica"}, "garantia"),
+    ]
+    for nombre, cuerpo, parametro in casos:
+        codigo, r = api.despachar(nombre, cuerpo)
+        assert codigo == 422, (nombre, cuerpo, r)
+        if parametro:
+            assert r["error"]["parametro"] == parametro and parametro in r["error"]["mensaje"], (nombre, cuerpo, r)
+
+
+def test_endpoints_heuristicos_estan_marcados_y_rotulados_sin_garantia():
+    marcados = sorted(e["nombre"] for e in _catalogo_publico() if e["heuristico"])
+    assert marcados == ["t2_espectro", "t2_goloso", "t2_seleccion_modelo", "t3_aleatorios", "t3_curva_exito"]
+    for nombre in marcados:
+        d = api.llamar(nombre)["datos"]
+        assert d["garantia"] == "sin_garantia" and d["aviso"].lower().startswith("heurística"), nombre
+    assert all(e["aviso"] for e in _catalogo_publico() if e["heuristico"])
+    assert all(e["aviso"] is None for e in _catalogo_publico() if not e["heuristico"])
+    # los no heurísticos no llevan 'aviso' impuesto por la envoltura
+    assert "aviso" not in api.llamar("t2_dp_tamano")["datos"] and "aviso" not in api.llamar("t3_bb")["datos"]
+
+
+def test_el_mapa_de_garantias_coincide_con_los_endpoints_heuristicos():
+    sin = set(api.llamar("t3_mapa")["datos"]["heuristicos"])
+    assert {"greedy", "espectral", "recocido", "genetico", "aleatorio"} <= sin
+    assert not ({"bb", "dp", "fuerza_bruta", "mochila_dp", "mochila_fptas", "mochila_golosa"} & sin)
+
+
+def test_t3_afirmaciones_filtra_por_estado():
+    pub = api.llamar("t3_afirmaciones", {"estado": "publicada"})["datos"]["afirmaciones"]
+    assert len(pub) == 2 and all(a["es_hecho"] and a["estado"] == "publicada" for a in pub)
+    man = api.llamar("t3_afirmaciones", {"estado": "manuscrito"})["datos"]["afirmaciones"]
+    assert len(man) == 1 and not man[0]["es_hecho"] and man[0]["etiqueta"]
+
+
+def test_t3_formas_de_datos_para_graficar():
+    a = api.llamar("t3_aleatorios")["datos"]
+    assert len(a["convergencia"]) == 10 and all(len(p) == 2 for p in a["convergencia"][0]) and len(a["semillas"]) == 10
+    assert set(a["corridas"][0]) == {"semilla", "error", "tamano", "operaciones", "exito", "ops_hasta_exito", "agotado"}
+    c = api.llamar("t3_curva_exito")["datos"]
+    assert [q["presupuesto"] for q in c["curva"]] == [5000, 10000, 20000, 50000] and len(c["curva"][0]["intervalo_wilson"]) == 2
+    r = api.llamar("t3_reduccion")["datos"]
+    assert r["rs"]["formula"] == "(x1 + x1) + x2" and r["rs"]["arbol"]["op"] == "+" and len(r["rs"]["arbol"]["hijos"]) == 2
+    assert r["rs"]["funcion"]["m"] == [2, 1] and r["rs"]["funcion"]["c"] == {"texto": "0", "valor": 0.0}
+    dcs = api.llamar("t3_decision")["datos"]
+    assert set(dcs["tamano_minimo"]["binaria"]["consultas"][0]) == {"s", "existe"} and dcs["verificacion"]["arbol"]["hijos"]
+    m = api.llamar("t3_mapa")["datos"]
+    assert set(m["metodos"][0]) >= {"id", "garantia", "si_se_agota", "razon"} and set(m["problemas"][0]) >= {"problema", "lograda", "posible", "justa"}
+
+
+def test_t3_bb_distingue_exacto_y_certificado_con_el_enum_del_paquete():
+    d = api.llamar("t3_bb")["datos"]["bb"]
+    assert d["garantia"] == "exacto" and d["optimo_probado"] and d["descripcion_garantia"].startswith("devuelve el óptimo")
+    corto = api.llamar("t3_bb", {"max_tam": 4, "arranque": "ninguno", "comparar_fuerza_bruta": False, "presupuesto": 200_000})
+    assert corto["ok"] and corto["datos"]["bb"]["garantia"] == "certificado" and corto["datos"]["formula"] is not None
+
+
+def test_t3_aleatorios_respeta_el_tope_de_trabajo_y_el_optimo_de_referencia_se_mide():
+    r = api.llamar("t3_aleatorios", {"n_semillas": 2, "presupuesto": 5000})
+    assert r["ok"] and r["costo"]["operaciones"] > r["datos"]["resumen"]["ops_medianas"] * 2  # incluye la fuerza bruta del óptimo
+    assert r["datos"]["optimo"]["formula"] == "a * sqrt(a)"
+
+
+def test_t3_peores_casos_por_http_caben_en_el_limite(srv):
+    t0 = time.perf_counter()
+    estado, r = post(srv, "t3_aleatorios", {"solver": "genetico", "poblacion": 200, "generaciones": 200, "n_semillas": 6, "presupuesto": 2_000_000})
+    assert estado == 200 and r["ok"] and time.perf_counter() - t0 < 12
+    estado, r = post(srv, "t3_mitm", {"fuente": "aleatoria", "n": 40, "bits": 30, "presupuesto": 60_000_000, "instancia": "no"})
+    assert estado == 200 and r["datos"]["consistente"] and time.perf_counter() - t0 < 20
+    estado, r = post(srv, "t3_reduccion", {"pesos": [1, 1, 1, 1, 1], "objetivo": 500, "presupuesto": 1_000_000})
+    assert estado == 422 and r["error"]["tipo"] == "presupuesto_agotado"
+
+
 # --------------------------------------------------------------------------- autotest genérico
 
 
