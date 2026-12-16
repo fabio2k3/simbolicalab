@@ -12,6 +12,11 @@ from ..nucleo_api import LIMITES, ParametroInvalido, Param
 
 import dataclasses
 
+from ...nucleo.mapa import garantia_efectiva, id_de
+from ...nucleo.garantia import garantia_de
+from ...solvers import solvers_por_tecnica
+from ...solvers.catalogo import crear_solvers
+
 CONJUNTOS_BASICOS = ("kepler_real", "kepler_sintetico", "oscilador", "contraejemplo_poda")
 CONJUNTOS_TODOS = CONJUNTOS_BASICOS + ("ley_construida", "personalizado")
 
@@ -188,3 +193,37 @@ def con_maximo(params: Sequence[Param], **maximos: Any) -> list[Param]:
 
 
 MAX_TRABAJO_EXACTO = 20_000_000 
+SOLVERS_IDS = ("media", "fuerza_bruta", "dp", "greedy", "espectral", "combinado", "bb", "recocido", "genetico", "aleatorio")
+
+def params_solvers() -> list[Param]:
+    return [
+        Param("max_tam", "int", 4, 1, 6, etiqueta="Tamaño máximo de la fórmula"),
+        Param("k", "int", 2, 1, 5, etiqueta="Términos k (goloso y branch and bound)"),
+        Param("m_frecuencias", "int", 2, 1, 4, etiqueta="Frecuencias (espectral y combinado)"),
+        Param("k_max", "int", 5, 1, 6, etiqueta="Términos máximos del combinado"),
+        Param("pasos", "int", 2000, 1, 20_000, etiqueta="Pasos (recocido y aleatorio)"),
+        Param("poblacion", "int", 30, 2, 100, etiqueta="Población (genético)"),
+        Param("generaciones", "int", 30, 1, 100, etiqueta="Generaciones (genético)"),
+        Param("semilla_busqueda", "int", 0, 0, 2**31 - 1, etiqueta="Semilla de los solvers aleatorios", ayuda="La semilla del conjunto de datos es 'semilla'."),
+    ]
+
+def construir_solvers(p: Mapping[str, Any]) -> dict[str, Any]:
+    d = solvers_por_tecnica(p["max_tam"], p["k"], p["m_frecuencias"], p["k_max"])
+    d.update(crear_solvers(p["max_tam"], p["k"], p["pasos"], p["poblacion"], p["generaciones"], p["semilla_busqueda"]))
+    return d
+
+def garantia_del_resultado(id_solver: str, solver: Any, res: Any) -> str | None:
+    g = garantia_de(res)
+    if g is None:
+        clave = id_de(id_solver) or id_de(getattr(solver, "nombre", ""))
+        g = garantia_efectiva(clave, res.agotado, solver) if clave is not None else None
+    return None if g is None else g.value
+
+def parsear_salida(texto: str | None, d: Datos) -> Expr | None:
+    if texto is None:
+        return None
+    
+    try:
+        return expresiones.parsear(texto, (d.nombre_x,), max_nodos=2000, max_largo=20_000)
+    except expresiones.ErrorSintaxis:
+        return None
