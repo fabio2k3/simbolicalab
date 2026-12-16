@@ -90,7 +90,7 @@ def main(argv: list[str] | None = None) -> int:
             if motivo is not None:
                 continue
 
-            if any(p["nombre"] == "semilla" for p in ep["parametros"]):
+            if any(p["nombre"] in ("semilla", "semilla_busqueda") for p in ep["parametros"]):
                 otra = llamar(nombre, {})
                 igual = otra["datos"] == resp["datos"] and otra["costo"] == resp["costo"]
                 linea(igual, nombre, "determinista con la misma semilla")

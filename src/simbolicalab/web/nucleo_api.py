@@ -144,7 +144,7 @@ def parsear_csv(texto: str, max_puntos: int) -> list[tuple[float, float]]:
             continue
         partes = [s for s in re.split(r"[,;\t ]+", linea) if s]
         if len(partes) != 2:
-            raise _Rechazo(f"línea {k}: se esperaban 2 columnas (x,y) y hay {len(partes)}")
+            raise _Rechazo(f"tiene un error en la línea {k}: se esperaban 2 columnas (x,y) y hay {len(partes)}")
         
         try:
             x, y = float(partes[0]), float(partes[1])
@@ -152,11 +152,11 @@ def parsear_csv(texto: str, max_puntos: int) -> list[tuple[float, float]]:
             if primera:  
                 primera = False
                 continue
-            raise _Rechazo(f"línea {k}: valores no numéricos") from None
+            raise _Rechazo(f"tiene un error en la línea {k}: los valores no son numéricos") from None
         
         primera = False
         if not (math.isfinite(x) and math.isfinite(y)):
-            raise _Rechazo(f"línea {k}: los valores deben ser finitos")
+            raise _Rechazo(f"tiene un error en la línea {k}: los valores deben ser finitos")
         pares.append((x, y))
         if len(pares) > max_puntos:
             raise _Rechazo(f"admite como máximo {max_puntos} puntos")
@@ -382,10 +382,15 @@ class Params(dict):
 
 
 class PresupuestoRegistrado:
-    def __init__(self, ctx: "Contexto", operaciones: int | None) -> None:
-        self.operaciones, self._ctx = operaciones, ctx
+    def __init__(self, ctx: "Contexto", operaciones: int | None, total: int | None = None) -> None:
+        self.operaciones = operaciones
+        self._ctx =  ctx
+        self.total = total
 
     def nuevo_contador(self) -> Contador:
+        gastado = self._ctx.operaciones_totales()
+        if self.total is not None and gastado >= self.total:
+            raise PresupuestoAgotado(self.total, gastado)
         return self._ctx.contador(self.operaciones)
 
 
@@ -399,8 +404,11 @@ class Contexto:
         self._contadores.append(c)
         return c
 
-    def presupuesto(self, limite: int | None = None) -> PresupuestoRegistrado:
-        return PresupuestoRegistrado(self, limite)
+    def presupuesto(self, limite: int | None = None, total: int | None = None) -> PresupuestoRegistrado:
+        return PresupuestoRegistrado(self, limite, total)
+
+    def operaciones_totales(self) -> int:
+        return sum(c.total for c in self._contadores)
 
     def advertir(self, mensaje: str) -> None:
         if mensaje not in self.advertencias:
