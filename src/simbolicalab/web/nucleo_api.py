@@ -2,23 +2,24 @@ from __future__ import annotations
 
 import logging
 import math
-import dataclasses
-import enum
 import uuid
 import time
 import traceback
 import json
+import dataclasses
+import enum
 
+from dataclasses import dataclass, field
 from collections import deque
 from datetime import datetime, timezone
 from fractions import Fraction
 from typing import Any, Callable, Mapping, Sequence
-from dataclasses import dataclass, field
 
+from ..nucleo.contador import Contador, PresupuestoAgotado
 from . import VERSION, expresiones
 from ..nucleo.traza import Evento, Traza
 from ..rs.expresion import Const, Op, Var, a_cadena
-from ..nucleo.contador import Contador, PresupuestoAgotado
+
 
 
 log = logging.getLogger("simbolicalab.web")
@@ -31,7 +32,6 @@ LIMITES: dict[str, int] = {
     "max_eventos_traza": 5000,
     "max_nodos_formula": expresiones.MAX_NODOS,
     "max_largo_formula": 200,
-    "max_semillas": 50,
 }
 
 TEMAS: list[dict[str, str]] = [
