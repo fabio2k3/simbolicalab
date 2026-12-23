@@ -18,6 +18,8 @@ from . import t3_aleatorios
 from . import t3_exactos
 from . import t3_reducciones
 from . import capstone
+from . import libre
+from . import t2_flujo
 
 if os.environ.get("SIMBOLICALAB_PRUEBAS") == "1":  
     from . import _prueba  
