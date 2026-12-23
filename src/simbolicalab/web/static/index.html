@@ -1,30 +1,46 @@
 <!doctype html>
 <html lang="es">
+
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SimbólicaLab · API</title>
-<style>
-  :root { color-scheme: light dark; --fg:#1b1f24; --bg:#fafafa; --mut:#5b6570; --ac:#2457c5; }
-  @media (prefers-color-scheme: dark) { :root { --fg:#e6e8eb; --bg:#14171a; --mut:#9aa4af; --ac:#7aa2f7; } }
-  body { margin:0; font:16px/1.5 system-ui,sans-serif; color:var(--fg); background:var(--bg); }
-  main { max-width:42rem; margin:12vh auto; padding:0 1.25rem; }
-  a { color:var(--ac); } code { font-family:ui-monospace,monospace; }
-  .mut { color:var(--mut); }
-</style>
+    <meta charset="utf-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>SimbólicaLab: la ley oculta</title>
+
+    <link rel="stylesheet" href="/css/base.css">
+    <link rel="stylesheet" href="/css/componentes.css">
+    <link rel="stylesheet" href="/css/actos.css">
 </head>
+
 <body>
-<main>
-  <h1>SimbólicaLab: la ley oculta</h1>
-  <p id="estado">Comprobando la API…</p>
-  <p><a href="/api/_catalogo">Catálogo de endpoints (JSON)</a> · <a href="/api/_salud">Salud</a></p>
-  <p class="mut">Marcador mínimo: la interfaz real vendrá después y usará <code>POST /api/&lt;endpoint&gt;</code>.</p>
-</main>
-<script>
-fetch('/api/_salud').then(r => r.json()).then(s => {
-  document.getElementById('estado').textContent =
-    'La API está en marcha · versión ' + s.version + ' · ' + s.endpoints + ' endpoints.';
-}).catch(() => { document.getElementById('estado').textContent = 'No se pudo consultar la API.'; });
-</script>
+
+    <a class="salto" href="#main" onclick="event.preventDefault(); main.focus()">
+        Saltar al contenido
+    </a>
+
+    <header>
+        <button id="menu" type="button" aria-controls="nav" aria-expanded="false">
+            Menú
+        </button>
+
+        <a href="#inicio" class="marca">
+            SimbólicaLab
+        </a>
+
+        <span id="avance"></span>
+
+        <button id="tema" type="button">
+            Cambiar tema
+        </button>
+    </header>
+
+    
+    <nav id="nav" aria-label="Capítulos"></nav>
+    <main id="main" tabindex="-1"></main>
+    <div id="toast" role="status"></div>
+    <script type="module" src="/js/app.js"></script>
+
 </body>
+
 </html>
